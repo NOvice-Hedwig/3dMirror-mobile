@@ -412,7 +412,8 @@
     }
   },
   "predictNotEnoughTitle": "Not enough data",
-  "predictNotEnoughBody": "Log your body data at least twice\nto unlock predictions",
+  "predictNotEnoughBody": "Log your body data on 2 days at least\na week apart to unlock predictions",
+  "predictTrendCapped": "Limited to a realistic pace",
   "labelHip": "Hips",
   "labelShoulder": "Shoulders",
   "labelMuscle": "Muscle",

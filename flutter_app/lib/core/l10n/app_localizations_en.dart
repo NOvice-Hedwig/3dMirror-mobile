@@ -1022,7 +1022,10 @@ class SEn extends S {
 
   @override
   String get predictNotEnoughBody =>
-      'Log your body data at least twice\nto unlock predictions';
+      'Log your body data on 2 days at least\na week apart to unlock predictions';
+
+  @override
+  String get predictTrendCapped => 'Limited to a realistic pace';
 
   @override
   String get labelHip => 'Hips';

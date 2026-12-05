@@ -280,3 +280,55 @@ def test_dst_sleep_duration_spans_the_repeated_hour(client, freeze, user):
                                          "quality": 3}, headers=headers)
     assert r.status_code == 201, r.text
     assert client.get("/logs/today-stats", headers=headers).json()["sleep_hours"] == 7.0
+
+
+# ── Predict groups sessions by local day (ONBOARDING §8.2 #18) ───────────────
+
+def test_predict_same_local_day_is_not_enough_data(client, freeze, user):
+    """Two sessions 1.8 kg apart on one day used to predict 13.1 kg in 4 weeks."""
+    headers, _ = user
+    freeze(ny(2026, 11, 16, 8, 0))
+    assert client.post("/sessions", json=session_payload(65.3), headers=headers).status_code == 200
+    freeze(ny(2026, 11, 16, 20, 0))
+    assert client.post("/sessions", json=session_payload(63.5), headers=headers).status_code == 200
+    r = client.get("/predict?weeks=4", headers=headers)
+    assert r.status_code == 400, r.text
+    assert r.json()["code"] == "predict_not_enough_data"
+
+
+def test_predict_local_days_not_utc_days(client, freeze, user):
+    """19:00 and 23:30 New York are one local day even though the UTC dates differ."""
+    headers, _ = user
+    freeze(ny(2026, 10, 12, 19, 0))
+    client.post("/sessions", json=session_payload(62.0), headers=headers)
+    freeze(LATE_NIGHT)   # 03:30 UTC on 10-13
+    client.post("/sessions", json=session_payload(61.0), headers=headers)
+    r = client.get("/predict?weeks=4", headers=headers)
+    assert r.status_code == 400, r.text
+
+
+def test_predict_two_days_a_week_apart(client, freeze, user):
+    headers, _ = user
+    freeze(ny(2026, 11, 2, 8, 0))
+    client.post("/sessions", json=session_payload(62.0), headers=headers)
+    freeze(ny(2026, 11, 9, 8, 0))
+    client.post("/sessions", json=session_payload(61.5), headers=headers)
+    r = client.get("/predict?weeks=4", headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    # -0.5 kg/week from 61.5 kg on the last logged day, which is today.
+    assert (body["predicted_weight_kg"], body["weight_delta_kg"]) == (59.5, -2.0)
+    assert body["trend_capped"] is False
+
+
+def test_predict_requires_x_timezone(client, user):
+    headers, _ = user
+    r = client.get("/predict?weeks=4",
+                   headers={k: v for k, v in headers.items() if k != "X-Timezone"})
+    assert r.status_code == 422, r.text
+
+
+@pytest.mark.parametrize("weeks", [0, -1, 27])
+def test_predict_weeks_out_of_range(client, user, weeks):
+    headers, _ = user
+    assert client.get(f"/predict?weeks={weeks}", headers=headers).status_code == 422

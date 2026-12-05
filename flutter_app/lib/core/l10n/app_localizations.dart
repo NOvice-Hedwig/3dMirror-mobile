@@ -2050,8 +2050,14 @@ abstract class S {
   /// No description provided for @predictNotEnoughBody.
   ///
   /// In zh, this message translates to:
-  /// **'至少记录 2 次身体数据后\n预测功能将自动开启'**
+  /// **'在相隔至少 7 天的两天记录身体数据后\n预测功能将自动开启'**
   String get predictNotEnoughBody;
+
+  /// No description provided for @predictTrendCapped.
+  ///
+  /// In zh, this message translates to:
+  /// **'已按合理变化速度限制'**
+  String get predictTrendCapped;
 
   /// No description provided for @labelHip.
   ///

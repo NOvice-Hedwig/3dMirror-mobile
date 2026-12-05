@@ -1008,7 +1008,10 @@ class SZh extends S {
   String get predictNotEnoughTitle => '数据不足';
 
   @override
-  String get predictNotEnoughBody => '至少记录 2 次身体数据后\n预测功能将自动开启';
+  String get predictNotEnoughBody => '在相隔至少 7 天的两天记录身体数据后\n预测功能将自动开启';
+
+  @override
+  String get predictTrendCapped => '已按合理变化速度限制';
 
   @override
   String get labelHip => '臀围';

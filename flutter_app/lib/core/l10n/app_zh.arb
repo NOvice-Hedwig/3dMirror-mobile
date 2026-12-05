@@ -412,7 +412,8 @@
     }
   },
   "predictNotEnoughTitle": "数据不足",
-  "predictNotEnoughBody": "至少记录 2 次身体数据后\n预测功能将自动开启",
+  "predictNotEnoughBody": "在相隔至少 7 天的两天记录身体数据后\n预测功能将自动开启",
+  "predictTrendCapped": "已按合理变化速度限制",
   "labelHip": "臀围",
   "labelShoulder": "肩宽",
   "labelMuscle": "肌肉量",

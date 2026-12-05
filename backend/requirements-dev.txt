@@ -1,0 +1,6 @@
+# Runtime dependencies plus what the test suite needs. Install with:
+#   pip install -r requirements-dev.txt
+# Test-only packages go here, never in requirements.txt (the Docker image uses that one).
+-r requirements.txt
+pytest==9.2.0
+pytest-asyncio==1.5.0

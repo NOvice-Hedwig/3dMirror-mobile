@@ -14,12 +14,15 @@ import 'package:http/testing.dart';
 import 'package:mirror_3d/core/l10n/app_localizations.dart';
 import 'package:mirror_3d/core/l10n/error_text.dart';
 import 'package:mirror_3d/core/l10n/session_labels.dart';
+import 'package:mirror_3d/core/widgets/body_viewport.dart';
+import 'package:mirror_3d/features/compare/compare_screen.dart';
 import 'package:mirror_3d/features/history/history_screen.dart';
 import 'package:mirror_3d/features/input/input_screen.dart';
 import 'package:mirror_3d/features/predict/predict_screen.dart';
 import 'package:mirror_3d/features/snapshot/snapshot_screen.dart';
 import 'package:mirror_3d/models/models.dart';
 import 'package:mirror_3d/models/predict_models.dart';
+import 'package:mirror_3d/providers/home_provider.dart';
 import 'package:mirror_3d/services/api/api_http.dart';
 import 'package:mirror_3d/services/api/predict_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,10 +32,18 @@ final _cjk = RegExp(r'[㐀-鿿]');
 const _metrics = {
   'weeks': 4, 'predicted_weight_kg': 59.0, 'weight_delta_kg': -1.0,
   'predicted_body_fat_pct': 21.0, 'body_fat_delta_pct': -1.0, 'predicted_waist_cm': 70.0,
-  'waist_delta_cm': -1.0, 'confidence': 0.6, 'data_points': 2,
+  'waist_delta_cm': -1.0, 'confidence': 0.6, 'data_points': 2, 'trend_capped': false,
 };
 
-const _notEnough = {'detail': '数据不足，请至少记录 2 次', 'code': 'predict_not_enough_data'};
+// Not enough body-fat or waist data for a trend, and the weight trend was capped.
+const _partialCapped = {
+  'weeks': 4, 'predicted_weight_kg': 57.0, 'weight_delta_kg': -3.0,
+  'predicted_body_fat_pct': null, 'body_fat_delta_pct': null, 'predicted_waist_cm': null,
+  'waist_delta_cm': null, 'confidence': 0.07, 'data_points': 2, 'trend_capped': true,
+};
+
+const _notEnough = {
+  'detail': '数据不足，请在相隔至少 7 天的两天记录身体数据', 'code': 'predict_not_enough_data'};
 
 Map<String, dynamic> _session(String id, String createdAt, double kg, String? workout) => {
   'id': id, 'user_id': 'u1', 'created_at': createdAt,
@@ -57,6 +68,21 @@ double baselineY(WidgetTester tester, Finder f) {
 
 Finder richText(String text) => find.byWidgetPredicate(
     (w) => w is RichText && w.text.toPlainText() == text);
+
+/// Runs [body] ignoring RenderFlex overflows only. The test font draws every glyph 1 em wide,
+/// far wider than the app's display fonts, so the big numbers on Predict and Compare overflow
+/// here but not on a device; their layout is checked on the emulator instead.
+Future<void> ignoringTestFontOverflow(Future<void> Function() body) async {
+  final original = FlutterError.onError;
+  FlutterError.onError = (d) {
+    if (!d.exceptionAsString().contains('A RenderFlex overflowed')) original?.call(d);
+  };
+  try {
+    await body();
+  } finally {
+    FlutterError.onError = original;
+  }
+}
 
 http.Response jsonResponse(Object body, [int status = 200]) => http.Response.bytes(
     utf8.encode(json.encode(body)), status,
@@ -106,6 +132,20 @@ void main() {
     });
   });
 
+  group('PredictedMetrics', () {
+    test('body fat and waist may be null; trend_capped is read', () {
+      final m = PredictedMetrics.fromJson(_partialCapped);
+      expect(m.predictedWeightKg, 57.0);
+      expect(m.predictedBodyFatPct, isNull);
+      expect(m.bodyFatDeltaPct, isNull);
+      expect(m.predictedWaistCm, isNull);
+      expect(m.waistDeltaCm, isNull);
+      expect(m.trendCapped, isTrue);
+      final full = PredictedMetrics.fromJson(_metrics);
+      expect((full.predictedBodyFatPct, full.waistDeltaCm, full.trendCapped), (21.0, -1.0, false));
+    });
+  });
+
   group('PredictApi', () {
     test('400 with predict_not_enough_data becomes InsufficientDataException', () async {
       respond = (_) => jsonResponse(_notEnough, 400);
@@ -120,12 +160,13 @@ void main() {
     });
   });
 
-  Future<void> pumpScreen(WidgetTester tester, Widget screen, String lang) async {
+  Future<void> pumpScreen(WidgetTester tester, Widget screen, String lang,
+      {List<Override> overrides = const []}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const SizedBox());   // fresh state: screens load in initState
-    await tester.pumpWidget(ProviderScope(child: MaterialApp(
+    await tester.pumpWidget(ProviderScope(overrides: overrides, child: MaterialApp(
       locale: Locale(lang),
       supportedLocales: const [Locale('zh'), Locale('en')],
       localizationsDelegates: const [
@@ -146,13 +187,47 @@ void main() {
           : jsonResponse([]);
       await pumpScreen(tester, const PredictScreen(), 'en');
       expect(find.text('Not enough data'), findsOneWidget);
-      expect(find.text('Log your body data at least twice\nto unlock predictions'), findsOneWidget);
+      expect(find.text('Log your body data on 2 days at least\na week apart to unlock predictions'),
+          findsOneWidget);
       expect(find.text('4 W'), findsOneWidget);
       expect(find.text('Back'), findsOneWidget);
 
       await pumpScreen(tester, const PredictScreen(), 'zh');
       expect(find.text('数据不足'), findsOneWidget);
+      expect(find.text('在相隔至少 7 天的两天记录身体数据后\n预测功能将自动开启'), findsOneWidget);
       expect(find.text('返回'), findsOneWidget);
+    });
+
+    testWidgets('predict with missing body fat and waist and a capped trend, in both languages',
+        (tester) async {
+      respond = (req) => req.url.path == '/predict'
+          ? jsonResponse(_partialCapped)
+          : jsonResponse([]);
+      await ignoringTestFontOverflow(() async {
+        await pumpScreen(tester, const PredictScreen(), 'en');
+        expect(find.text('57.0'), findsOneWidget);
+        expect(find.text('—'), findsNWidgets(2));          // body fat and waist
+        expect(find.text('%'), findsNothing);
+        expect(find.text('cm'), findsNothing);
+        expect(find.text('Limited to a realistic pace'), findsOneWidget);
+        expect(find.text('7%'), findsOneWidget);            // confidence
+
+        await pumpScreen(tester, const PredictScreen(), 'zh');
+        expect(find.text('—'), findsNWidgets(2));
+        expect(find.text('已按合理变化速度限制'), findsOneWidget);
+      });
+    });
+
+    testWidgets('predict with every metric and no cap shows no caption', (tester) async {
+      respond = (req) => req.url.path == '/predict' ? jsonResponse(_metrics) : jsonResponse([]);
+      await ignoringTestFontOverflow(() async {
+        await pumpScreen(tester, const PredictScreen(), 'en');
+        expect(find.text('59.0'), findsOneWidget);
+        expect(find.text('21.0'), findsOneWidget);
+        expect(find.text('70.0'), findsOneWidget);
+        expect(find.text('—'), findsNothing);
+        expect(find.text('Limited to a realistic pace'), findsNothing);
+      });
     });
 
     testWidgets('history in English: empty state, then a list', (tester) async {
@@ -218,6 +293,46 @@ void main() {
       expect(values.map((f) => baselineY(tester, f)).toSet(), hasLength(1));
       expect(find.text('次'), findsOneWidget);
     });
+
+    // The predict-to-avatar mappings (not avatar-owned; ONBOARDING §6 "Photo analysis data
+    // contract"): weight delta / 60 and waist delta / 30, each within ±0.3. No waist trend
+    // means no waist change.
+    final template = SessionRecord.fromJson(_session('a', '2026-11-03T09:00:00Z', 61.2, null));
+
+    Map<String, dynamic> predictWith({required double weightDelta, double? waistDelta}) => {
+      ..._partialCapped,
+      'weight_delta_kg': weightDelta,
+      'predicted_waist_cm': waistDelta == null ? null : 70.0 + waistDelta,
+      'waist_delta_cm': waistDelta,
+    };
+
+    for (final (waistDelta, waistNorm) in [(null, .5), (-1.5, .45)]) {
+      testWidgets('predict screen avatar: weight moves, waist delta $waistDelta', (tester) async {
+        respond = (req) => req.url.path == '/predict'
+            ? jsonResponse(predictWith(weightDelta: -3.0, waistDelta: waistDelta))
+            : jsonResponse([]);
+        await ignoringTestFontOverflow(() => pumpScreen(tester, const PredictScreen(), 'en',
+            overrides: [latestSessionProvider.overrideWithValue(template)]));
+        final p = tester.widget<BodyViewport>(find.byType(BodyViewport)).avatarParams!;
+        expect(p.weightNorm, closeTo(.45, 1e-9));     // .5 + (-3.0 / 60)
+        expect(p.waistNorm, closeTo(waistNorm, 1e-9));
+        expect(p.hipNorm, .5);
+      });
+
+      testWidgets('compare screen avatar: weight moves, waist delta $waistDelta', (tester) async {
+        respond = (req) => req.url.path == '/predict'
+            ? jsonResponse(predictWith(weightDelta: -3.0, waistDelta: waistDelta))
+            : jsonResponse(_session('a', '2026-11-03T09:00:00Z', 61.2, null));
+        await ignoringTestFontOverflow(() =>
+            pumpScreen(tester, const CompareScreen(idA: 'a', idB: kPredictId4), 'en'));
+        final viewports = tester.widgetList<BodyViewport>(find.byType(BodyViewport)).toList();
+        expect(viewports, hasLength(2));
+        expect(viewports[0].avatarParams!.weightNorm, .5);      // session A as is
+        final b = viewports[1].avatarParams!;                     // 4-week prediction
+        expect(b.weightNorm, closeTo(.45, 1e-9));
+        expect(b.waistNorm, closeTo(waistNorm, 1e-9));
+      });
+    }
 
     testWidgets('input in English and Chinese', (tester) async {
       await pumpScreen(tester, const InputScreen(), 'en');

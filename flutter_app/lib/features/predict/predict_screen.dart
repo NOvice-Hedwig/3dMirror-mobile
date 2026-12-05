@@ -290,6 +290,10 @@ class _PredictScreenState extends ConsumerState<PredictScreen> {
         ),
         const SizedBox(height: 4),
         DeltaText(delta: m.weightDeltaKg, unit: 'kg'),
+        if (m.trendCapped) ...[
+          const SizedBox(height: 6),
+          Text(_s.predictTrendCapped, style: MirrorText.caption),
+        ],
 
         const EditorialDivider(topPad: 28, bottomPad: 24),
 
@@ -306,23 +310,27 @@ class _PredictScreenState extends ConsumerState<PredictScreen> {
                   children: [
                     Text(_s.labelBodyFat, style: MirrorText.overline),
                     const SizedBox(height: 10),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        CountUpText(
-                          value: m.predictedBodyFatPct,
-                          style: MirrorText.displayXl,
-                          fractionDigits: 1,
-                          duration: MirrorDuration.xslow,
-                        ),
-                        const SizedBox(width: 4),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text('%', style: MirrorText.unitLg),
-                        ),
-                      ],
-                    ),
-                    DeltaText(delta: m.bodyFatDeltaPct, unit: '%'),
+                    // null: not enough body-fat data for a trend
+                    if (m.predictedBodyFatPct case final fat?) ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          CountUpText(
+                            value: fat,
+                            style: MirrorText.displayXl,
+                            fractionDigits: 1,
+                            duration: MirrorDuration.xslow,
+                          ),
+                          const SizedBox(width: 4),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Text('%', style: MirrorText.unitLg),
+                          ),
+                        ],
+                      ),
+                      DeltaText(delta: m.bodyFatDeltaPct!, unit: '%'),
+                    ] else
+                      Text('—', style: MirrorText.displayXl),
                   ],
                 ),
               ),
@@ -342,21 +350,25 @@ class _PredictScreenState extends ConsumerState<PredictScreen> {
                   children: [
                     Text(_s.labelWaist, style: MirrorText.overline),
                     const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        CountUpText(
-                          value: m.predictedWaistCm,
-                          style: MirrorText.displayMd,
-                          fractionDigits: 1,
-                          duration: MirrorDuration.xslow,
-                        ),
-                        const SizedBox(width: 3),
-                        Text('cm', style: MirrorText.unit),
-                      ],
-                    ),
-                    DeltaText(delta: m.waistDeltaCm, unit: 'cm'),
+                    // null: not enough waist data for a trend
+                    if (m.predictedWaistCm case final waist?) ...[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          CountUpText(
+                            value: waist,
+                            style: MirrorText.displayMd,
+                            fractionDigits: 1,
+                            duration: MirrorDuration.xslow,
+                          ),
+                          const SizedBox(width: 3),
+                          Text('cm', style: MirrorText.unit),
+                        ],
+                      ),
+                      DeltaText(delta: m.waistDeltaCm!, unit: 'cm'),
+                    ] else
+                      Text('—', style: MirrorText.displayMd),
 
                     Container(
                       height: 0.5,
@@ -387,7 +399,7 @@ class _PredictScreenState extends ConsumerState<PredictScreen> {
     final current = ref.read(latestSessionProvider)?.avatarParams;
     if (current == null) return null;
     final weightDeltaNorm = (m.weightDeltaKg / 60.0).clamp(-0.3, 0.3);
-    final waistDeltaNorm  = (m.waistDeltaCm  / 30.0).clamp(-0.3, 0.3);
+    final waistDeltaNorm  = ((m.waistDeltaCm ?? 0) / 30.0).clamp(-0.3, 0.3);
     return current.copyWith(
       weightNorm: (current.weightNorm + weightDeltaNorm).clamp(0.0, 1.0),
       waistNorm:  (current.waistNorm  + waistDeltaNorm).clamp(0.0, 1.0),

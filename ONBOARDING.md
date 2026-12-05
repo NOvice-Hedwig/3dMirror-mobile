@@ -49,7 +49,7 @@
 | tzdata | 2026.5 | IANA timezone database for `zoneinfo` (Windows and slim Docker images ship none) |
 | phonenumbers | 9.0.42 | Phone validation and E.164 normalization (Python port of Google's libphonenumber) |
 
-Runtime: **Python 3.12** in the [Dockerfile](backend/Dockerfile). Both local venvs were built with **Python 3.14.2**. Postgres image: `postgres:16-alpine`. Not in requirements but needed for tests: `pytest` and `pytest-asyncio`.
+Runtime: **Python 3.12** in the [Dockerfile](backend/Dockerfile). Both local venvs were built with **Python 3.14.2**. Postgres image: `postgres:16-alpine`. Test-only packages (`pytest`, `pytest-asyncio`, pinned) are in `backend/requirements-dev.txt`, which includes `requirements.txt` via `-r`. Never add them to `requirements.txt`, which the Docker image installs.
 
 ### Flutter: `flutter_app/pubspec.yaml` (resolved versions from `pubspec.lock`)
 
@@ -274,7 +274,7 @@ Returns `SessionOut`. Flutter then does `context.push('/result?id=<id>')`.
 
 **5. Result.** [result_screen.dart:31](flutter_app/lib/features/result/result_screen.dart#L31): `GET /sessions/{id}`, then `UnityBridge.loadAvatar('<gender>_base')` and `applyBodyParams(...)`. Those throw `MissingPluginException` (no native handler), which is caught and ignored.
 
-**Downstream readers of `sessions`:** `GET /predict` (linear extrapolation over the last 30 sessions), `GET /coach/suggestions` (7-day heuristics), `GET /challenge/progress`, and the home providers `latestSessionProvider`, `streakProvider` and `weekWorkoutMinutesProvider`.
+**Downstream readers of `sessions`:** `GET /predict` (a capped least-squares trend over the user's local days in the last 90 days; §6 "Prediction"), `GET /coach/suggestions` (7-day heuristics), `GET /challenge/progress`, and the home providers `latestSessionProvider`, `streakProvider` and `weekWorkoutMinutesProvider`.
 
 ---
 
@@ -311,7 +311,7 @@ Workout data lives in **two places**: `sessions.activity_data` (Input screen) an
 
 All endpoints except `/health` and `/auth/*/send|verify|apple` need `Authorization: Bearer <jwt>`. Errors use FastAPI's `{"detail": ...}`, and some messages are in Chinese. Errors meant for the user also carry a stable **`code`**, e.g. `{"detail": "邮箱格式不正确", "code": "email_invalid"}`. The app translates the code and falls back to `detail` (codes listed in §6 "i18n").
 
-The app sends **`X-Timezone: <IANA name>`** (e.g. `America/New_York`) on every request. It is **required (422 if missing or unknown)** on every endpoint that decides a calendar date: `/logs/period`, `/logs/measurements`, `/logs/today-stats`, `/challenge/progress` and `/coach/suggestions`. Other endpoints ignore it.
+The app sends **`X-Timezone: <IANA name>`** (e.g. `America/New_York`) on every request. It is **required (422 if missing or unknown)** on every endpoint that decides a calendar date: `/logs/period`, `/logs/measurements`, `/logs/today-stats`, `/challenge/progress`, `/coach/suggestions` and `/predict`. Other endpoints ignore it.
 
 Formats:
 - Dates are the user's local `YYYY-MM-DD`.
@@ -344,7 +344,7 @@ Formats:
 | `POST /logs/supplements` | `[{name, dosage?, reminder_time?, reminder_enabled}]` | 201 `{count}` |
 | `PUT /logs/measurements` | `{date?, weight_kg?, waist_cm?, hip_cm?, chest_cm?, thigh_cm?}` + `X-Timezone` | `{date}` |
 | `GET /logs/today-stats` | `X-Timezone` | `{total_kcal_in, sleep_hours, workout_minutes}` for the user's local today |
-| `GET /predict?weeks=4` | — | `{weeks, predicted_weight_kg, weight_delta_kg, predicted_body_fat_pct, body_fat_delta_pct, predicted_waist_cm, waist_delta_cm, confidence, data_points}`; 400 `predict_not_enough_data` if fewer than 2 sessions |
+| `GET /predict?weeks=4` | `X-Timezone`; `weeks` 1–26 | `{weeks, predicted_weight_kg, weight_delta_kg, predicted_body_fat_pct?, body_fat_delta_pct?, predicted_waist_cm?, waist_delta_cm?, confidence, data_points, trend_capped}` (`?` = null without enough data for that metric); 400 `predict_not_enough_data` without weight on 2 local days at least 7 days apart in the last 90 days. See §6 "Prediction" |
 | `GET /coach/suggestions` | — | `{cards[{category, code, params, title, body, priority}], data_points, generated_at}`; see §6 "i18n" for the codes |
 | `PUT /coach/target` | `AvatarParams` (no lighting) | `{ok}` |
 | `POST /challenge/goal` | `{goal_type, target_*?, start_date, end_date}` | `{ok}` |
@@ -438,7 +438,7 @@ Environment variables only (§2.2), read at **import time** as module globals in
     - `phone_empty`, `phone_needs_country_code`, `phone_invalid`, `phone_not_mobile`, `email_empty`, `email_invalid` (422)
     - `rate_limited` (429)
     - `code_invalid`, `apple_token_invalid` (400)
-    - `predict_not_enough_data` (400, `GET /predict` with fewer than 2 sessions; the app shows its own "not enough data" state)
+    - `predict_not_enough_data` (400, `GET /predict` without weight on 2 local days at least 7 days apart in the last 90 days; the app shows its own "not enough data" state)
     - `challenge_not_set` (404, `GET /challenge/progress` with no goal; the app shows the setup view, not the text)
     - `sms_send_failed`, `email_send_failed` (500)
     - `user_not_found` (404, `/auth/me`; not shown by the app)
@@ -541,6 +541,46 @@ Environment variables only (§2.2), read at **import time** as module globals in
 > - **`limb_proportion_norm` has no consumer:** `AvatarParams` has no matching field, and the adapter doesn't pass it.
 > - **Not wired yet:** nothing applies the analysis to the visible avatar.
 
+> **Note for the avatar owner: predictions drive the avatar on Predict and Compare.**
+> - `predict_screen.dart` (`_avatarParamsFromMetrics`) and `compare_screen.dart` (`_avatarParamsFromPredict`) convert the `GET /predict` response into `AvatarParams` and pass them to `BodyViewport`.
+>   - They start from a session's params, then add weight delta / 60 to `weightNorm` and waist delta / 30 to `waistNorm`, each limited to ±0.3 and clamped to 0–1.
+>   - These files are not avatar-owned, but they decide what the avatar shows on those screens.
+> - **Since 2026-12-05 (§6 "Prediction"):**
+>   - A missing waist trend (`waist_delta_cm: null`) means no waist change: `(m.waistDeltaCm ?? 0) / 30.0`.
+>   - Capped trends (`trend_capped`) make the predicted body shape move less than before.
+>   - Tested in `test/records_l10n_test.dart` (the "avatar" tests).
+> - You may want to own or adjust these mappings later. Body fat is not mapped at all today.
+
+### Prediction (since 2026-12-05)
+
+`GET /predict?weeks=N` (`backend/routers/predict.py`). The pure function `predict_metrics(rows, tz, weeks, today)` does the maths and `tests/test_predict.py` covers it. Every limit is a named constant at the top of the file.
+
+- **Local days:** sessions are grouped by the user's local date from `X-Timezone`, so the endpoint requires the header (422 without it). Each day is one point per metric: the mean of that day's values. Several sessions on one day never make a trend.
+- **Data needed** (`WINDOW_DAYS` 90, `MIN_DAYS` 2, `MIN_SPAN_DAYS` 7):
+  - Only days in the last 90 local days (today included) count.
+  - Each metric needs at least 2 distinct days, with the first and last at least 7 days apart.
+  - Without that for weight, the response is 400 `predict_not_enough_data`. This covers no sessions, a single day, a span under 7 days, and nothing recent.
+  - Without that for body fat or waist, that metric and its delta are `null`. There are no made-up defaults (previously 20 % / 75 cm). The app shows `—`.
+- **Trend:** a least-squares line through the daily points, so one outlier counts much less than when only the two endpoints were used.
+- **Cap** (`MAX_WEEKLY_CHANGE`):
+  - The rate is limited to 1.0 kg, 1.0 percentage point of body fat, and 1.5 cm of waist per week.
+  - The result is then kept inside the input validation ranges (`OUTPUT_RANGE`: weight 20–300 kg, body fat 3–70 %, waist 40–200 cm).
+  - If either applied to any metric, `trend_capped` is `true`, and the app shows "Limited to a realistic pace" / "已按合理变化速度限制" under the predicted weight.
+- **Baseline: the mean of the latest logged day,** not the fitted line's value at that day.
+  - This is the number the user actually recorded, and the one the avatar mapping starts from (the latest session's `AvatarParams`).
+  - The delta is exactly rate × time, so the weekly cap bounds it: |delta| ≤ cap × weeks plus the elapsed time.
+  - The cost: an unusual latest day moves the starting point (not the trend). The fitted line would hide that, but its value at the latest day can differ from anything the user logged.
+- **Horizon: N weeks from today** in the user's timezone, not from the latest logged day.
+  - If the latest data is 20 days old, the projection covers 20 days plus N weeks.
+  - `weight_delta_kg` and the other deltas are measured against the latest logged day.
+- **Confidence:**
+  - The base is `CONF_MAX` (0.95) × (half from the number of weight days, full at `CONF_FULL_DAYS` 10, plus half from their span, full at `CONF_FULL_SPAN_DAYS` 90).
+  - It's multiplied by `CONF_CAPPED_FACTOR` (0.5) when `trend_capped`.
+  - It doesn't yet reflect how well the line fits.
+- **`weeks`:** 1–26 (`MIN_WEEKS`, `MAX_WEEKS`), 422 otherwise. The app uses 4, 8 and 12.
+- **`data_points`:** sessions with a weight in the window, shown as "Based on N records".
+- **The app's hint:** the "not enough data" hint names the rule ("on 2 days at least a week apart" / "相隔至少 7 天的两天"), and so does the server's `detail`. Update both ARB files and `NOT_ENOUGH_DETAIL` if `MIN_DAYS` or `MIN_SPAN_DAYS` changes.
+
 ### Time rule (since 2026-10-12)
 
 - **Calendar dates are the user's local date**, never the server's or the database's.
@@ -564,7 +604,8 @@ Environment variables only (§2.2), read at **import time** as module globals in
 |---|---|---|
 | Backend unit | `backend/tests/test_auth.py`, 5 tests | **5 pass** with `DEV_MODE=true`. **3 pass, 2 fail** with `DEV_MODE=false` (open, see §8.2) |
 | Backend integration | `backend/tests/integration/test_api_integration.py`, 48 tests | **48 pass** against a live server and a disposable Postgres database (2026-11-16: checks for `predict_not_enough_data`, `challenge_not_set`, and code + params on coach cards) |
-| Backend timezone rules | `backend/tests/integration/test_timezone_rules.py`, 10 tests | **10 pass** in-process with a frozen clock against the same disposable database |
+| Backend timezone rules | `backend/tests/integration/test_timezone_rules.py`, 17 tests | **17 pass** (2026-12-05) in-process with a frozen clock against the same disposable database. The 7 predict tests cover: same local day → 400, local vs UTC day, a 2-day trend, and 422 without `X-Timezone` or with `weeks` out of range. Before the fix (at `a62d365`), the same-day test failed with 200 and 13.1 kg, reproducing §8.2 #18 |
+| Backend predict (unit) | `backend/tests/test_predict.py`, 28 tests | **28 pass** (2026-12-05): local-day grouping, the 7-day/90-day rules, outliers at either end, caps, output ranges, null metrics, a 20-day-old baseline and horizon, confidence, and the §8.2 #18 same-day example (no DB) |
 | Backend login identifiers (unit) | `backend/tests/test_identity.py`, 45 tests | **45 pass**: phone and email rules, legacy forms, SMS routing, rate limiter (no DB) |
 | Backend login identifiers (integration) | `backend/tests/integration/test_auth_identity.py`, 41 tests | **41 pass** in-process against the disposable database: routes, 422/429, legacy rows, collisions |
 | Backend photo analysis (unit) | `backend/tests/test_photo_analysis.py`, 26 tests | **26 pass**: image type detection, reply parsing, every outcome, using a fake Anthropic client (no network, no cost) |
@@ -576,16 +617,17 @@ Environment variables only (§2.2), read at **import time** as module globals in
 | Flutter smoke test (2026-11-15) | `flutter_app/test/widget_test.dart`, 2 tests | **2 pass**: pumps the real app root (`MirrorApp` in a `ProviderScope`) and checks a signed-out start shows the login screen, in Chinese and in English. Replaced the counter template, which didn't compile |
 | Flutter stored log values (2026-11-15) | `test/log_values_test.dart`, 13 tests | **13 pass**: exact stored values, backend CHECK/`coach.py` agreement, labels in both languages, and each log sheet saved in English sends the Chinese value |
 | Flutter onboarding and photos (2026-11-15) | `test/onboarding_l10n_test.dart`, 3 tests, plus a photo-angle label test in `body_analysis_test.dart` | **pass**: onboarding walked through in English (goal id still stored), Chinese text unchanged, photo capture in both languages |
-| Flutter records (2026-11-16) | `test/records_l10n_test.dart`, 10 tests | **10 pass**: workout-type and intensity labels (Chinese unchanged), the predict error code, and the input, history, snapshot and predict screens in English and Chinese with no overflow, including history compare mode without a prediction, the snapshot values sharing one baseline, and the English input title |
+| Flutter records (2026-11-16) | `test/records_l10n_test.dart`, 17 tests | **17 pass**: workout-type and intensity labels (Chinese unchanged), the predict error code, and the input, history, snapshot and predict screens in English and Chinese with no overflow, including history compare mode without a prediction, the snapshot values sharing one baseline, and the English input title. Since 2026-12-05 it also covers predictions with null body fat and waist (`—`), the `trend_capped` caption in both languages, and the predict-to-avatar mappings on Predict and Compare. The tests with predicted numbers ignore RenderFlex overflows, because the 1-em-per-glyph test font is far wider than the display fonts; that layout is checked on the emulator |
 | Flutter Me and Coach (2026-11-16) | `test/coach_me_l10n_test.dart`, 9 tests | **9 pass**: coach codes match `coach.py`, Chinese card text equals the server's, English text with params, fallbacks, JSON parsing, the coach, exercise library and challenge screens in English, and the goal-slider label column (fits the widest label; 52 in Chinese) |
-| **Flutter total** | `flutter test` | **102 pass, 0 fail** |
+| **Backend total** (2026-12-05) | `pytest tests` with the integration environment variables set | **234 pass, 0 fail** |
+| **Flutter total** | `flutter test` | **109 pass, 0 fail** (2026-12-05) |
 | iOS/macOS | `RunnerTests.swift` | Xcode template stubs |
 
 **Run backend unit tests:**
 
 ```bash
 cd backend
-pip install pytest pytest-asyncio          # not in requirements.txt
+pip install -r requirements-dev.txt       # requirements.txt + pinned pytest, pytest-asyncio
 pytest tests/ -v                           # integration tests are skipped unless INTEGRATION_BASE_URL is set
 ```
 
@@ -626,7 +668,7 @@ Mutation checks confirmed that each old behaviour (UTC dates, UTC "today" in SQL
 
 Mutation checks (no legacy rewrite, rewriting despite a collision, bare-number matching for every country, rejecting `FIXED_LINE_OR_MOBILE`, accepting any number type, no email lowercasing, no rate limit, OTP keyed by a non-E.164 value) each make at least one test fail.
 
-**Coverage gaps:** a real Claude vision call (tests use a fake client) and the photo upload/list routes beyond analysis, the real SMS, email and Apple provider calls, predict's date maths, and Flutter UI and widget behaviour (the auth screen's inline errors, disabled button and country picker are untested; only their validation logic is). There's no CI config in the repo.
+**Coverage gaps:** a real Claude vision call (tests use a fake client) and the photo upload/list routes beyond analysis, the real SMS, email and Apple provider calls, and Flutter UI and widget behaviour (the auth screen's inline errors, disabled button and country picker are untested; only their validation logic is). There's no CI config in the repo.
 
 **Run the Flutter suite** (once it's fixed): `cd flutter_app && flutter test`. Lints: `flutter analyze` (`flutter_lints` + `avoid_print`; `session_api.dart` violates it).
 
@@ -713,7 +755,7 @@ All verified by the integration tests in §7.
    - `users.display_name` exists (and `GET /users/me` returns it, `PATCH /users/me` accepts it), but the app never reads or sets it. The Me header shows a fixed "3D MIRROR USER" (`meUserName`) with a masked phone or email below it; no screen shows a name.
    - Apple sign-in saves `full_name` into `display_name` only when it creates a new account (`auth/router.py`). Apple sends the name only on the first authorization, so it should fill `display_name` whenever that is empty, not only for new accounts.
    - Related: onboarding stored per device (#11), onboarding not sending gender/height (#12), and the phone masking rule in `me_screen` (comment says "keep first 3 and last 2", code shows only the last 2; "Other logic bugs" below). Handle them together.
-18. **High priority: predictions extrapolate wildly from sessions close together (2026-11-16).** `GET /predict` (`routers/predict.py`) divides the change between the newest and oldest session by `days_span` in whole days, and uses 1 when they are on the same day. Two sessions on the same day 1.8 kg apart gave **13.1 kg in 4 weeks** (and negative weights at 8 and 12 weeks) on the emulator, shown on Predict and in history's compare mode. Fix ideas: use the real time span (hours) with a minimum span (e.g. 7 days) before extrapolating, require sessions on at least 2 different days, and clamp the result to a plausible range. Related, lower priority: missing body-fat or waist values are filled with made-up defaults (20 % / 75 cm) and returned as predictions.
+18. ~~**High priority: predictions extrapolate wildly from sessions close together (2026-11-16).**~~ Resolved 2026-12-05. Two sessions on the same day 1.8 kg apart gave 13.1 kg in 4 weeks, because `days_span` was whole days with a minimum of 1. `GET /predict` now groups sessions by the user's local day (`X-Timezone` required), needs 2 days at least 7 days apart in the last 90 days (otherwise 400 `predict_not_enough_data`), fits a least-squares line, caps the weekly rate, clamps to the input ranges, and returns `null` instead of made-up defaults for body fat and waist. See §6 "Prediction".
 19. **Exercise library: the Back link overlaps the LIBRARY title (low priority, 2026-11-16).** In `exercise_library_screen.dart` the masthead is a `Stack` sized by the centred title, so `Positioned(left: 0)` places Back inside the title's own width. Same in both languages; not an i18n change. Fix: give the `Stack` the full width (e.g. `SizedBox(width: double.infinity)`), or use a `Row` like the challenge masthead.
 20. **Large numbers overlap their captions (low priority, 2026-11-16).** The display font's descenders (the "3" in "13.1" on Predict, the "30" above `DAYS · REMAINING` on Challenge) reach into the text below. Same in both languages. Fix: more spacing below `displayHero` numbers, or a `height`/`TextHeightBehavior` that includes descenders.
 

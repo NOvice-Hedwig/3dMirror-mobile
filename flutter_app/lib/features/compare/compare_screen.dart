@@ -355,7 +355,7 @@ class _CompareScreenState extends ConsumerState<CompareScreen> {
         ?? _data?.sessionB?.avatarParams;
     if (template == null) return null;
     final weightDeltaNorm = (m.weightDeltaKg / 60.0).clamp(-0.3, 0.3);
-    final waistDeltaNorm  = (m.waistDeltaCm  / 30.0).clamp(-0.3, 0.3);
+    final waistDeltaNorm  = ((m.waistDeltaCm ?? 0) / 30.0).clamp(-0.3, 0.3);
     return template.copyWith(
       weightNorm: (template.weightNorm + weightDeltaNorm).clamp(0.0, 1.0),
       waistNorm:  (template.waistNorm  + waistDeltaNorm).clamp(0.0, 1.0),

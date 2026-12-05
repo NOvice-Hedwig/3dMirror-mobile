@@ -280,9 +280,11 @@ def test_predict_and_coach_read_session_json(client, fresh_auth):
     for _ in range(2):
         r = client.post("/sessions", json=_session_payload(), headers=fresh_auth)
         assert r.status_code == 200, _describe(r)
+    # Both sessions are on today's local date: one day is not a trend (§8.2 #18).
+    # A trend over real days is covered with a frozen clock in test_timezone_rules.py.
     r = client.get("/predict?weeks=4", headers=fresh_auth)
-    assert r.status_code == 200, _describe(r)
-    assert r.json()["data_points"] == 2
+    assert r.status_code == 400, _describe(r)
+    assert r.json()["code"] == "predict_not_enough_data"
     r = client.get("/coach/suggestions", headers=fresh_auth)
     assert r.status_code == 200, _describe(r)
     assert r.json()["data_points"] == 2
@@ -296,7 +298,7 @@ def test_predict_with_too_few_sessions_returns_a_code(client, fresh_auth):
     for _ in range(2):   # with 0 and with 1 session
         r = client.get("/predict?weeks=4", headers=fresh_auth)
         assert r.status_code == 400, _describe(r)
-        assert r.json() == {"detail": "数据不足，请至少记录 2 次",
+        assert r.json() == {"detail": "数据不足，请在相隔至少 7 天的两天记录身体数据",
                             "code": "predict_not_enough_data"}
         r = client.post("/sessions", json=_session_payload(), headers=fresh_auth)
         assert r.status_code == 200, _describe(r)
