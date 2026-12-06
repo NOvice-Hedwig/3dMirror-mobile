@@ -707,7 +707,7 @@ All verified by the integration tests in §7.
 
 ### 8.2 Open issues
 
-**Most important first** (new items are appended to keep the numbers stable; **#18 is high priority**):
+**Most important first** (new items are appended to keep the numbers stable):
 
 1. **Unity avatar is not wired up.**
    - There's no `flutter_unity_widget`, and no native MethodChannel handler in `MainActivity.kt` or `AppDelegate.swift`. Every `UnityBridge` call throws `MissingPluginException`, which the callers swallow silently.
@@ -765,7 +765,7 @@ All verified by the integration tests in §7.
 - **Challenge:**
   - The baseline needs a session on exactly the (local) start date. Otherwise it falls back to *current* values, which gives 0% progress.
   - `_pct_single` assumes lower is better, so gain goals (muscle) clamp to 0.
-- **Predict:** see #18 (high priority) for the same-day extrapolation and made-up defaults. `body_snapshots` measurements are never used.
+- **Predict:** the same-day extrapolation and made-up defaults are resolved (#18, 2026-12-05). Remaining: it reads only `sessions`, so `body_snapshots` measurements are never used.
 - **Target avatar** is saved via `PUT /coach/target` but never loaded back. `/users/me` returns it and nothing reads it.
 - **Workout duplication:** strength workouts from the FAB send `duration_min: 0`. Home streak and week dots ignore FAB workouts entirely because they read sessions.
 - `me_screen` masking comment says "keep first 3 and last 2" but the code shows only the last 2.
