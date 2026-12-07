@@ -184,6 +184,11 @@ void main() {
       expect(find.text('77.5 kg'), findsOneWidget);
       final male = tester.widget<Text>(find.text('Male'));
       expect(male.style?.fontWeight, FontWeight.w500);   // selected
+      // The nickname row is plain like the other rows, not the theme's filled, outlined input.
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.decoration?.filled, isFalse);
+      expect(field.decoration?.enabledBorder, InputBorder.none);
+      expect(field.decoration?.focusedBorder, InputBorder.none);
     });
 
     testWidgets('a stored age under the minimum shows the minimum', (tester) async {

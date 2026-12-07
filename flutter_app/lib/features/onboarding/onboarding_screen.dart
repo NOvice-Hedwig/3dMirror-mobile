@@ -587,8 +587,11 @@ class _NameRow extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: MirrorText.body.copyWith(color: MirrorColors.text3),
+            // Plain like the other rows: the theme fills inputs and outlines them.
             border: InputBorder.none,
-            filled: false,   // like the other rows (the theme fills inputs)
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
             counterText: '',
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(vertical: 18),
