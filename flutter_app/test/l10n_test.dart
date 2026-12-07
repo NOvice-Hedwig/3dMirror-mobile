@@ -49,6 +49,7 @@ const migratedFiles = [
   'lib/services/api/api_http.dart',
   // user profile (2026-12-06)
   'lib/services/api/profile_api.dart',
+  'lib/features/me/account_mask.dart',
 ];
 
 Map<String, dynamic> readArb(String lang) =>

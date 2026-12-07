@@ -98,7 +98,7 @@
   "retry": "重试",
   "saveFailed": "保存失败",
   "meTitle": "ME",
-  "meUserName": "3D MIRROR USER",
+  "meUserName": "3D Mirror 用户",
   "meChallenge": "CHALLENGE  ·  MODE",
   "meChallengeSub": "月目标 · 达成享 8 折",
   "meSubscription": "SUBSCRIPTION",
@@ -527,5 +527,7 @@
     }
   },
   "errorProfileIncomplete": "请先完善个人资料",
-  "errorTermsNotAccepted": "请先同意服务条款和隐私政策"
+  "errorTermsNotAccepted": "请先同意服务条款和隐私政策",
+  "meNicknameHelp": "留空则显示默认名称",
+  "btnSave": "保存"
 }

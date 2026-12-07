@@ -98,7 +98,7 @@
   "retry": "Retry",
   "saveFailed": "Save failed",
   "meTitle": "ME",
-  "meUserName": "3D MIRROR USER",
+  "meUserName": "3D Mirror user",
   "meChallenge": "CHALLENGE  ·  MODE",
   "meChallengeSub": "Monthly goal · 20% off when you reach it",
   "meSubscription": "SUBSCRIPTION",
@@ -520,5 +520,7 @@
   "nicknameOptional": "Optional",
   "errorMinAge": "You must be at least {minAge} to use 3D Mirror",
   "errorProfileIncomplete": "Please complete your profile first",
-  "errorTermsNotAccepted": "Please accept the Terms of Service and Privacy Policy first"
+  "errorTermsNotAccepted": "Please accept the Terms of Service and Privacy Policy first",
+  "meNicknameHelp": "Leave empty to show the default name",
+  "btnSave": "Save"
 }

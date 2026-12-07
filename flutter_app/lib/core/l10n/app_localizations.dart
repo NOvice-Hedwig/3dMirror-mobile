@@ -646,7 +646,7 @@ abstract class S {
   /// No description provided for @meUserName.
   ///
   /// In zh, this message translates to:
-  /// **'3D MIRROR USER'**
+  /// **'3D Mirror 用户'**
   String get meUserName;
 
   /// No description provided for @meChallenge.
@@ -2448,6 +2448,18 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'请先同意服务条款和隐私政策'**
   String get errorTermsNotAccepted;
+
+  /// No description provided for @meNicknameHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空则显示默认名称'**
+  String get meNicknameHelp;
+
+  /// No description provided for @btnSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get btnSave;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

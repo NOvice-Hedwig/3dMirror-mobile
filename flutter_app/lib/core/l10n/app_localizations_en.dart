@@ -284,7 +284,7 @@ class SEn extends S {
   String get meTitle => 'ME';
 
   @override
-  String get meUserName => '3D MIRROR USER';
+  String get meUserName => '3D Mirror user';
 
   @override
   String get meChallenge => 'CHALLENGE  ·  MODE';
@@ -1251,4 +1251,10 @@ class SEn extends S {
   @override
   String get errorTermsNotAccepted =>
       'Please accept the Terms of Service and Privacy Policy first';
+
+  @override
+  String get meNicknameHelp => 'Leave empty to show the default name';
+
+  @override
+  String get btnSave => 'Save';
 }

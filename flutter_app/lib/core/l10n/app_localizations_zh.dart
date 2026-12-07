@@ -284,7 +284,7 @@ class SZh extends S {
   String get meTitle => 'ME';
 
   @override
-  String get meUserName => '3D MIRROR USER';
+  String get meUserName => '3D Mirror 用户';
 
   @override
   String get meChallenge => 'CHALLENGE  ·  MODE';
@@ -1222,4 +1222,10 @@ class SZh extends S {
 
   @override
   String get errorTermsNotAccepted => '请先同意服务条款和隐私政策';
+
+  @override
+  String get meNicknameHelp => '留空则显示默认名称';
+
+  @override
+  String get btnSave => '保存';
 }

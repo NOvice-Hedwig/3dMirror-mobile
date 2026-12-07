@@ -1,16 +1,20 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../constants/profile_rules.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/l10n/error_text.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/animate_widgets.dart';
+import '../../models/user_profile.dart';
 import '../../providers/locale_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../services/api/auth_api.dart';
-import '../../services/api/api_http.dart';
+import '../../services/api/profile_api.dart';
+import 'account_mask.dart';
 
 class MeScreen extends ConsumerStatefulWidget {
   const MeScreen({super.key});
@@ -20,58 +24,12 @@ class MeScreen extends ConsumerStatefulWidget {
 }
 
 class _MeScreenState extends ConsumerState<MeScreen> {
-  String? _phone;
-  bool    _loadingUser = true;
-
-  static const _base = String.fromEnvironment('API_BASE_URL',
-      defaultValue: 'http://10.0.2.2:8000');
-
-  @override
-  void initState() {
-    super.initState();
-    _loadUser();
-  }
-
-  Future<void> _loadUser() async {
-    try {
-      final token = await AuthApi.instance.getToken() ?? '';
-      final r = await ApiHttp.instance.get(
-        Uri.parse('$_base/users/me'),
-        headers: {'Authorization': 'Bearer $token'},
-      );
-      if (r.statusCode == 200) {
-        final data = json.decode(r.body) as Map<String, dynamic>;
-        if (mounted) {
-          setState(() {
-            _phone = (data['phone'] as String?) ??
-                (data['email'] as String?);
-          });
-        }
-      }
-    } catch (_) {
-      // leave _phone as null, shows '—'
-    } finally {
-      if (mounted) setState(() => _loadingUser = false);
-    }
-  }
-
-  String get _maskedPhone {
-    final raw = _phone;
-    if (raw == null || raw.isEmpty) return '—';
-    // email: mask local part except first 2 chars
-    if (raw.contains('@')) {
-      final parts = raw.split('@');
-      final local  = parts[0];
-      final domain = parts[1];
-      if (local.length <= 2) return raw;
-      return '${local.substring(0, 2)}****@$domain';
-    }
-    // phone: keep first 3 and last 2 digits, mask middle
-    final digits = raw.replaceAll(RegExp(r'\D'), '');
-    if (digits.length < 6) return raw;
-    final visible = digits.substring(digits.length - 2);
-    return '****** $visible';
-  }
+  Future<void> _editNickname(UserProfile profile) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: MirrorColors.bg,
+    builder: (_) => _NicknameSheet(initial: profile.displayName ?? ''),
+  );
 
   // The app root (main.dart) reacts to the session ending: resets per-user state
   // and navigates to the login screen.
@@ -86,6 +44,8 @@ class _MeScreenState extends ConsumerState<MeScreen> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final profile = ref.watch(profileProvider);
+    final name = profile.valueOrNull?.displayName;
     return Scaffold(
     backgroundColor: MirrorColors.bg,
     body: SafeArea(
@@ -103,7 +63,14 @@ class _MeScreenState extends ConsumerState<MeScreen> {
                 delay: Duration.zero,
                 duration: const Duration(milliseconds: 400),
                 offsetY: 10,
-                child: Container(
+                child: GestureDetector(
+                  key: const ValueKey('me-header'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: switch (profile) {
+                    AsyncData(:final value) => () => _editNickname(value),
+                    _ => null,
+                  },
+                  child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     border: Border.all(
@@ -124,14 +91,18 @@ class _MeScreenState extends ConsumerState<MeScreen> {
                           size: 20, color: MirrorColors.text3),
                     ),
                     const SizedBox(width: 16),
-                    Column(
+                    Expanded(
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(s.meUserName,
+                        // The nickname, or the default name when there is none.
+                        Text(name ?? s.meUserName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: MirrorText.body.copyWith(
                                 color: MirrorColors.text1)),
                         const SizedBox(height: 4),
-                        _loadingUser
+                        !profile.hasValue && profile.isLoading
                             ? const SizedBox(
                                 width: 80, height: 10,
                                 child: LinearProgressIndicator(
@@ -140,11 +111,17 @@ class _MeScreenState extends ConsumerState<MeScreen> {
                                       MirrorColors.bg2,
                                   minHeight: 1,
                                 ))
-                            : Text(_maskedPhone,
+                            : Text(maskAccountId(profile.valueOrNull?.phone
+                                    ?? profile.valueOrNull?.email),
                                 style: MirrorText.caption),
                       ],
                     ),
+                    ),
+                    if (profile.hasValue)
+                      const Icon(Icons.edit_outlined,
+                          size: 14, color: MirrorColors.text3),
                   ]),
+                ),
                 ),
               ),
             ),
@@ -227,6 +204,93 @@ class _MeScreenState extends ConsumerState<MeScreen> {
       const SizedBox(height: 4),
     ],
   );
+}
+
+// ── Nickname ──────────────────────────────────────────────────────────────────
+
+class _NicknameSheet extends ConsumerStatefulWidget {
+  const _NicknameSheet({required this.initial});
+  final String initial;
+
+  @override
+  ConsumerState<_NicknameSheet> createState() => _NicknameSheetState();
+}
+
+class _NicknameSheetState extends ConsumerState<_NicknameSheet> {
+  late final _ctrl = TextEditingController(text: widget.initial);
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  /// Saves the nickname; an empty one clears it, so the default name shows again.
+  Future<void> _save() async {
+    final s = S.of(context);
+    setState(() { _saving = true; _error = null; });
+    try {
+      await ref.read(profileApiProvider).update({'display_name': _ctrl.text});
+      ref.invalidate(profileProvider);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = e is ProfileException ? serverErrorText(s, e) : s.errorNetwork;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(MirrorSpacing.pagePad, 16, MirrorSpacing.pagePad,
+            16 + MediaQuery.of(context).viewInsets.bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(s.labelNickname, style: MirrorText.label, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            maxLength: kDisplayNameMax,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _saving ? null : _save(),
+            style: MirrorText.body.copyWith(color: MirrorColors.text1),
+            decoration: InputDecoration(
+              hintText: s.meUserName,
+              hintStyle: MirrorText.body.copyWith(color: MirrorColors.text3),
+              helperText: s.meNicknameHelp,
+              helperStyle: MirrorText.caption,
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: MirrorText.body.copyWith(color: MirrorColors.gold)),
+          ],
+          const SizedBox(height: 8),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            TextButton(
+              onPressed: _saving ? null : () => Navigator.of(context).pop(),
+              child: Text(s.cancelBtn, style: MirrorText.body.copyWith(color: MirrorColors.text3)),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: _saving ? null : _save,
+              child: _saving
+                  ? const SizedBox(width: 16, height: 16,
+                      child: CircularProgressIndicator(color: MirrorColors.bg, strokeWidth: 1.5))
+                  : Text(s.btnSave),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
 }
 
 // ── Me Row ────────────────────────────────────────────────────────────────────
