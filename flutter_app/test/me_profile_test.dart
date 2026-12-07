@@ -8,6 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mirror_3d/core/l10n/app_localizations.dart';
+import 'package:mirror_3d/core/theme/app_theme.dart';
 import 'package:mirror_3d/features/me/account_mask.dart';
 import 'package:mirror_3d/features/me/me_screen.dart';
 import 'package:mirror_3d/providers/profile_provider.dart';
@@ -48,6 +49,8 @@ Future<void> pumpMe(WidgetTester tester, FakeProfileBackend backend, String lang
   await tester.pumpWidget(ProviderScope(
     overrides: [profileApiProvider.overrideWithValue(backend.api)],
     child: MaterialApp(
+      // The app's theme: its full-width button minimum broke the sheet on the device.
+      theme: MirrorTheme.light,
       locale: Locale(lang),
       supportedLocales: const [Locale('zh'), Locale('en')],
       localizationsDelegates: const [

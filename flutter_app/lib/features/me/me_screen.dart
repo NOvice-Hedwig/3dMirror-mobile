@@ -273,18 +273,24 @@ class _NicknameSheetState extends ConsumerState<_NicknameSheet> {
             Text(_error!, style: MirrorText.body.copyWith(color: MirrorColors.gold)),
           ],
           const SizedBox(height: 8),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            TextButton(
-              onPressed: _saving ? null : () => Navigator.of(context).pop(),
-              child: Text(s.cancelBtn, style: MirrorText.body.copyWith(color: MirrorColors.text3)),
+          // Both buttons in Expanded: the theme's ElevatedButton has an infinite minimum width.
+          Row(children: [
+            Expanded(
+              child: TextButton(
+                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                child: Text(s.cancelBtn, style: MirrorText.body.copyWith(color: MirrorColors.text3)),
+              ),
             ),
-            const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
-                  ? const SizedBox(width: 16, height: 16,
-                      child: CircularProgressIndicator(color: MirrorColors.bg, strokeWidth: 1.5))
-                  : Text(s.btnSave),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton(
+                onPressed: _saving ? null : _save,
+                child: _saving
+                    ? const SizedBox(width: 16, height: 16,
+                        child: CircularProgressIndicator(color: MirrorColors.bg, strokeWidth: 1.5))
+                    : Text(s.btnSave),
+              ),
             ),
           ]),
         ]),

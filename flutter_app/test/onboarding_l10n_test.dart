@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mirror_3d/core/l10n/app_localizations.dart';
+import 'package:mirror_3d/core/theme/app_theme.dart';
 import 'package:mirror_3d/core/router/app_router.dart';
 import 'package:mirror_3d/features/onboarding/onboarding_screen.dart';
 import 'package:mirror_3d/features/onboarding/photo_capture_screen.dart';
@@ -40,6 +41,7 @@ Future<void> pumpScreen(WidgetTester tester, Widget screen, String lang) async {
     overrides: [profileApiProvider.overrideWithValue(ProfileApi(emptyProfileBackend))],
     child: MaterialApp.router(
     routerConfig: router,
+    theme: MirrorTheme.light,
     locale: Locale(lang),
     supportedLocales: const [Locale('zh'), Locale('en')],
     localizationsDelegates: const [
