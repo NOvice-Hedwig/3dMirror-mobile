@@ -2,6 +2,7 @@
 // see backend/api_errors.py); the app's own login checks (core/validation/login_identity.dart)
 // return the same codes, so one mapping covers both.
 
+import '../../constants/profile_rules.dart';
 import 'app_localizations.dart';
 
 abstract final class ErrorCode {
@@ -17,6 +18,9 @@ abstract final class ErrorCode {
   static const emailSendFailed       = 'email_send_failed';
   static const appleTokenInvalid     = 'apple_token_invalid';
   static const predictNotEnoughData  = 'predict_not_enough_data';
+  static const birthYearOutOfRange   = 'birth_year_out_of_range';
+  static const profileIncomplete     = 'profile_incomplete';
+  static const termsNotAccepted      = 'terms_not_accepted';
 }
 
 /// Translated text for [code], or null if the app doesn't know it.
@@ -33,6 +37,9 @@ String? errorCodeText(S s, String? code) => switch (code) {
   ErrorCode.emailSendFailed       => s.errorSendFailed,
   ErrorCode.appleTokenInvalid     => s.errorAppleSignIn,
   ErrorCode.predictNotEnoughData  => s.predictNotEnoughTitle,
+  ErrorCode.birthYearOutOfRange   => s.errorMinAge(kMinAgeYears),
+  ErrorCode.profileIncomplete     => s.errorProfileIncomplete,
+  ErrorCode.termsNotAccepted      => s.errorTermsNotAccepted,
   _                               => null,
 };
 

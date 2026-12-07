@@ -1,18 +1,25 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../constants/profile_rules.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/l10n/error_text.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/router/app_router.dart';
+import '../../models/user_profile.dart';
+import '../../providers/profile_provider.dart';
+import '../../services/api/profile_api.dart';
 
-class OnboardingScreen extends StatefulWidget {
+/// Profile steps of onboarding. The profile is saved to the account (PATCH /users/me);
+/// onboarding is finished by the photo step (POST /users/me/onboarding).
+class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
-  @override State<OnboardingScreen> createState() => _OnboardingScreenState();
+  @override ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int    _step         = 0;
   bool   _goingForward = true;
   bool   _saving       = false;
@@ -22,6 +29,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _privacyAccepted = false;
 
   // Step 1 — basic info
+  final _nameCtrl = TextEditingController();
   String _gender = 'female';
   int    _age    = 25;
   double _height = 165;
@@ -36,6 +44,46 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _steps = 3;
 
   S get _s => S.of(context);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Fills in what the account already has (e.g. onboarding was interrupted). An account
+  /// that already finished onboarding (e.g. on another device) goes straight home. If this
+  /// fails (offline), the defaults stay and saving reports the error.
+  Future<void> _loadProfile() async {
+    final UserProfile p;
+    try {
+      p = await ref.read(profileApiProvider).fetchMe();
+    } catch (_) {
+      return;
+    }
+    if (p.onboarded) {
+      await ProfileApi.rememberOnboarded(p);
+      if (mounted) context.go(MirrorRoute.home);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _nameCtrl.text = p.displayName ?? '';
+      if (p.gender != null) _gender = p.gender!;
+      if (p.birthYear != null) {
+        _age = (DateTime.now().year - p.birthYear!).clamp(kMinAgeYears, kMaxAgeYears);
+      }
+      if (p.heightCm != null) _height = p.heightCm!;
+      if (p.startWeightKg != null) _weight = p.startWeightKg!;
+      if (p.goal != null) _goal = p.goal!;
+    });
+  }
 
   bool get _canProceed {
     if (_step == 0) return _termsAccepted && _privacyAccepted;
@@ -223,6 +271,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       .slideY(begin: 0.06, end: 0, duration: MirrorDuration.slow, curve: MirrorCurve.enter),
       const SizedBox(height: 32),
 
+      _NameRow(controller: _nameCtrl, label: _s.labelNickname, hint: _s.nicknameOptional)
+      .animate(delay: 120.ms).fadeIn(duration: 400.ms, curve: MirrorCurve.enter),
+      const SizedBox(height: 16),
+
       // Gender toggle
       Container(
         height: 44,
@@ -261,7 +313,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       const SizedBox(height: 8),
 
       _PickRow(label: _s.labelAge, value: _s.onboardingAgeValue(_age),
-          onTap: () => _pickInt(_s.labelAge, 10, 80, _age,
+          onTap: () => _pickInt(_s.labelAge, kMinAgeYears, kMaxAgeYears, _age,
               (v) => setState(() => _age = v)))
       .animate(delay: 240.ms).fadeIn(duration: 400.ms, curve: MirrorCurve.enter),
 
@@ -297,7 +349,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       .slideY(begin: 0.06, end: 0, duration: MirrorDuration.slow, curve: MirrorCurve.enter),
       const SizedBox(height: 32),
       ...[
-        // The id is stored (prefs mirror_goal); only the text is translated.
+        // The id is stored (users.goal, see kGoals); only the text is translated.
         ('lose_fat',     _s.goalLoseFat,     _s.goalLoseFatSub),
         ('build_muscle', _s.goalBuildMuscle, _s.goalBuildMuscleSub),
         ('recomp',       _s.goalRecomp,      _s.goalRecompSub),
@@ -380,16 +432,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
     setState(() => _saving = true);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('mirror_onboarded', true);
-    await prefs.setBool('mirror_terms_accepted', true);
-    await prefs.setString('mirror_gender', _gender);
-    await prefs.setInt('mirror_age', _age);
-    await prefs.setDouble('mirror_height', _height);
-    await prefs.setDouble('mirror_weight', _weight);
-    await prefs.setString('mirror_goal', _goal);
-    if (!mounted) return;
-    context.go(MirrorRoute.photoCapture);
+    final s = _s;
+    try {
+      await ref.read(profileApiProvider).update({
+        'display_name':    _nameCtrl.text,   // trimmed by the server; empty clears it
+        'gender':          _gender,
+        'birth_year':      DateTime.now().year - _age,
+        'height_cm':       _height,
+        'start_weight_kg': _weight,
+        'goal':            _goal,
+      });
+      ref.invalidate(profileProvider);
+      if (!mounted) return;
+      context.go(MirrorRoute.photoCapture);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e is ProfileException ? serverErrorText(s, e) : s.errorNetwork),
+        backgroundColor: MirrorColors.text1,
+      ));
+    }
   }
 
   Future<void> _pickInt(String label, int min, int max, int cur,
@@ -502,6 +565,38 @@ class _ConsentRow extends StatelessWidget {
       ),
     ]),
   );
+}
+
+class _NameRow extends StatelessWidget {
+  const _NameRow({required this.controller, required this.label, required this.hint});
+  final TextEditingController controller;
+  final String label, hint;
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Row(children: [
+      Text(label, style: MirrorText.body),
+      const SizedBox(width: 16),
+      Expanded(
+        child: TextField(
+          controller: controller,
+          maxLength: kDisplayNameMax,
+          textAlign: TextAlign.end,
+          textInputAction: TextInputAction.done,
+          style: MirrorText.body.copyWith(color: MirrorColors.text1),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: MirrorText.body.copyWith(color: MirrorColors.text3),
+            border: InputBorder.none,
+            counterText: '',
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 18),
+          ),
+        ),
+      ),
+    ]),
+    const Divider(color: MirrorColors.divider, thickness: 0.5, height: 0),
+  ]);
 }
 
 class _PickRow extends StatelessWidget {

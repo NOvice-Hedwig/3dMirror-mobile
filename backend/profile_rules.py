@@ -6,7 +6,7 @@ from typing import Optional
 
 # Product/legal decision: the app collects body photos and health data, so users must be
 # adults. Change it here and in the app's onboarding age picker
-# (flutter_app/lib/core/constants/profile_rules.dart, kMinAgeYears).
+# (flutter_app/lib/constants/profile_rules.dart, kMinAgeYears).
 MIN_AGE_YEARS = 18
 MAX_AGE_YEARS = 100
 

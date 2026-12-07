@@ -5,15 +5,17 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/l10n/error_text.dart';
 import '../../core/l10n/photo_labels.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../models/body_photo.dart';
 import '../../providers/photo_analysis_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../services/api/photo_api.dart';
+import '../../services/api/profile_api.dart';
 
 class PhotoCaptureScreen extends ConsumerStatefulWidget {
   const PhotoCaptureScreen({super.key});
@@ -225,10 +227,28 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   }
 
   Future<void> _skip() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('mirror_photo_captured', true);
-    if (!mounted) return;
-    context.go(MirrorRoute.home);
+    setState(() => _uploading = true);
+    await _finishOnboarding();
+  }
+
+  /// The last onboarding step, with or without photos: records it on the account and on
+  /// this device, then goes home. On failure the user stays here and can try again.
+  Future<void> _finishOnboarding() async {
+    final s = S.of(context);
+    try {
+      final profile = await ref.read(profileApiProvider).completeOnboarding();
+      await ProfileApi.rememberOnboarded(profile);
+      ref.invalidate(profileProvider);
+      if (!mounted) return;
+      context.go(MirrorRoute.home);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _uploading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e is ProfileException ? serverErrorText(s, e) : s.errorNetwork),
+        backgroundColor: MirrorColors.text1,
+      ));
+    }
   }
 
   Future<void> _submit() async {
@@ -241,17 +261,14 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       if (photoIds.isNotEmpty) {
         ref.read(latestBodyAnalysisProvider.notifier).analyze(photoIds).ignore();
       }
-
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('mirror_photo_captured', true);
-      if (!mounted) return;
-      context.go(MirrorRoute.home);
     } catch (e) {
       setState(() {
         _uploadFailed = true;
         _uploading = false;
       });
+      return;
     }
+    await _finishOnboarding();
   }
 }
 

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phone_numbers_parser/phone_numbers_parser.dart' show IsoCode;
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
@@ -13,14 +14,16 @@ import '../../core/theme/design_tokens.dart';
 import '../../core/router/app_router.dart';
 import '../../core/validation/login_identity.dart';
 import '../../core/widgets/animate_widgets.dart';
+import '../../providers/profile_provider.dart';
 import '../../services/api/auth_api.dart';
+import '../../services/api/profile_api.dart';
 
-class AuthScreen extends StatefulWidget {
+class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
-  @override State<AuthScreen> createState() => _AuthScreenState();
+  @override ConsumerState<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateMixin {
+class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProviderStateMixin {
   late final _tab = TabController(length: 2, vsync: this);
   final _phoneCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
@@ -441,6 +444,16 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     }
   }
 
+  /// Copies the server's record of whether this account finished onboarding (on any
+  /// device) to this device. If it fails, the onboarding screen checks again.
+  Future<void> _syncOnboarded() async {
+    try {
+      await ProfileApi.rememberOnboarded(await ref.read(profileApiProvider).fetchMe());
+    } catch (_) {
+      // offline or server error: onboarding_screen re-checks on open
+    }
+  }
+
   Future<void> _verify() async {
     if (_codeCtrl.text.length != 6 || _sentTo == null) return;
     setState(() { _loading = true; _error = null; });
@@ -449,8 +462,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           ? await AuthApi.instance.verifyPhoneOtp(_sentTo!, _codeCtrl.text)
           : await AuthApi.instance.verifyEmailOtp(_sentTo!, _codeCtrl.text);
       await AuthApi.instance.persistToken(res.token, res.userId);
+      await _syncOnboarded();
       if (!mounted) return;
-      context.go(res.isNewUser ? MirrorRoute.onboarding : MirrorRoute.home);
+      context.go(MirrorRoute.home);   // the router sends accounts that haven't onboarded there
     } on AuthException catch (e) {
       if (mounted) setState(() { _error = (s) => serverErrorText(s, e); });
     } catch (_) {
@@ -474,8 +488,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         fullName: name.isEmpty ? null : name,
       );
       await AuthApi.instance.persistToken(res.token, res.userId);
+      await _syncOnboarded();
       if (!mounted) return;
-      context.go(res.isNewUser ? MirrorRoute.onboarding : MirrorRoute.home);
+      context.go(MirrorRoute.home);   // the router sends accounts that haven't onboarded there
     } on AuthorizationErrorCode catch (_) {
       // user cancelled
     } on AuthException catch (e) {

@@ -20,6 +20,11 @@ class UnauthorizedException implements Exception {
 
 enum SessionEndReason { expired, signedOut }
 
+/// Device setting holding the user id of the account that finished onboarding on this
+/// device (written by ProfileApi.rememberOnboarded). The router compares it with the
+/// signed-in user id, so another account on the same device goes through onboarding.
+const kOnboardedUserKey = 'mirror_onboarded_user';
+
 /// The single place a session ends. Clears the stored token and user id, then notifies
 /// the app root (main.dart), which resets per-user providers and navigates to /auth.
 class SessionEvents {
@@ -45,6 +50,7 @@ class SessionEvents {
   static Future<void> _clear(SharedPreferences prefs) async {
     await prefs.remove('mirror_token');
     await prefs.remove('mirror_user_id');
+    await prefs.remove(kOnboardedUserKey);
   }
 }
 

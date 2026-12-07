@@ -16,6 +16,7 @@ import '../../features/coach/exercise_library_screen.dart';
 import '../../features/me/challenge_screen.dart';
 import '../../features/me/me_screen.dart';
 import '../../features/snapshot/snapshot_screen.dart';
+import '../../services/api/api_http.dart' show kOnboardedUserKey;
 import '../theme/design_tokens.dart';
 import '../widgets/root_shell.dart';
 
@@ -36,41 +37,43 @@ class MirrorRoute {
   static const String snapshots        = '/snapshots';
 }
 
+/// Where the router sends [path], or null to stay.
+///
+/// Onboarding is per account: it is done when the account that finished it on this device
+/// ([onboardedUserId], see kOnboardedUserKey) is the signed-in one ([userId]). The server
+/// keeps the real record (GET /users/me `onboarded`); login and the onboarding screen copy
+/// it here, so starting the app needs no network.
+String? routeRedirect({
+  required String path,
+  required String? token,
+  required String? userId,
+  required String? onboardedUserId,
+}) {
+  final inOnboarding = path == MirrorRoute.onboarding || path == MirrorRoute.photoCapture;
+
+  // 1. Signed out: only the login screen.
+  if (token == null) return path == MirrorRoute.auth ? null : MirrorRoute.auth;
+
+  // 2. This account hasn't finished onboarding (profile steps, then the photo step).
+  if (userId == null || onboardedUserId != userId) {
+    return inOnboarding ? null : MirrorRoute.onboarding;
+  }
+
+  // 3. Done: never back to login or onboarding.
+  if (path == MirrorRoute.auth || inOnboarding) return MirrorRoute.home;
+  return null;
+}
+
 final GoRouter appRouter = GoRouter(
   initialLocation: MirrorRoute.auth,
   redirect: (context, state) async {
-    final prefs          = await SharedPreferences.getInstance();
-    final token          = prefs.getString('mirror_token');
-    final onboarded      = prefs.getBool('mirror_onboarded')      ?? false;
-    final photoCaptured  = prefs.getBool('mirror_photo_captured') ?? false;
-
-    final path           = state.fullPath ?? '';
-    final isAuth         = path == MirrorRoute.auth;
-    final isOnboarding   = path == MirrorRoute.onboarding;
-    final isPhotoCapture = path == MirrorRoute.photoCapture;
-
-    // 1. 未登录：只能留在 auth
-    if (token == null) {
-      return isAuth ? null : MirrorRoute.auth;
-    }
-
-    // 2. 已登录但未完成 onboarding
-    if (!onboarded) {
-      return isOnboarding ? null : MirrorRoute.onboarding;
-    }
-
-    // 3. 完成 onboarding 但未拍照：引导到拍照页
-    if (!photoCaptured) {
-      return isPhotoCapture ? null : MirrorRoute.photoCapture;
-    }
-
-    // 4. 全部完成：不该再去 auth / onboarding / photo-capture
-    if (isAuth || isOnboarding || isPhotoCapture) {
-      return MirrorRoute.home;
-    }
-
-    // 5. 其他正常放行
-    return null;
+    final prefs = await SharedPreferences.getInstance();
+    return routeRedirect(
+      path:            state.fullPath ?? '',
+      token:           prefs.getString('mirror_token'),
+      userId:          prefs.getString('mirror_user_id'),
+      onboardedUserId: prefs.getString(kOnboardedUserKey),
+    );
   },
 
   routes: [

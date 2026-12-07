@@ -47,6 +47,8 @@ const migratedFiles = [
   'lib/core/l10n/coach_text.dart',
   'lib/models/coach_models.dart',
   'lib/services/api/api_http.dart',
+  // user profile (2026-12-06)
+  'lib/services/api/profile_api.dart',
 ];
 
 Map<String, dynamic> readArb(String lang) =>

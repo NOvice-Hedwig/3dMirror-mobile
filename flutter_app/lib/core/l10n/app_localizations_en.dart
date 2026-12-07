@@ -1233,4 +1233,22 @@ class SEn extends S {
 
   @override
   String get challengeColDelta => 'DIFF';
+
+  @override
+  String get labelNickname => 'Nickname';
+
+  @override
+  String get nicknameOptional => 'Optional';
+
+  @override
+  String errorMinAge(int minAge) {
+    return 'You must be at least $minAge to use 3D Mirror';
+  }
+
+  @override
+  String get errorProfileIncomplete => 'Please complete your profile first';
+
+  @override
+  String get errorTermsNotAccepted =>
+      'Please accept the Terms of Service and Privacy Policy first';
 }

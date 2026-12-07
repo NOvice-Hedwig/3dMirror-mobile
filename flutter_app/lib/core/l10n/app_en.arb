@@ -515,5 +515,10 @@
   "challengeColMetric": "METRIC",
   "challengeColCurrent": "NOW",
   "challengeColTarget": "TARGET",
-  "challengeColDelta": "DIFF"
+  "challengeColDelta": "DIFF",
+  "labelNickname": "Nickname",
+  "nicknameOptional": "Optional",
+  "errorMinAge": "You must be at least {minAge} to use 3D Mirror",
+  "errorProfileIncomplete": "Please complete your profile first",
+  "errorTermsNotAccepted": "Please accept the Terms of Service and Privacy Policy first"
 }

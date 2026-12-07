@@ -1205,4 +1205,21 @@ class SZh extends S {
 
   @override
   String get challengeColDelta => '差值';
+
+  @override
+  String get labelNickname => '昵称';
+
+  @override
+  String get nicknameOptional => '选填';
+
+  @override
+  String errorMinAge(int minAge) {
+    return '需年满 $minAge 岁才能使用';
+  }
+
+  @override
+  String get errorProfileIncomplete => '请先完善个人资料';
+
+  @override
+  String get errorTermsNotAccepted => '请先同意服务条款和隐私政策';
 }

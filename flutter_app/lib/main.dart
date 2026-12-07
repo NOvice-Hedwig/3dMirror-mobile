@@ -16,6 +16,7 @@ import 'providers/locale_provider.dart';
 import 'providers/log_provider.dart';
 import 'providers/photo_analysis_provider.dart';
 import 'providers/predict_provider.dart';
+import 'providers/profile_provider.dart';
 import 'providers/session_provider.dart';
 import 'services/api/api_http.dart';
 
@@ -79,6 +80,7 @@ class _MirrorAppState extends ConsumerState<MirrorApp> {
       ref.invalidate(targetParamsNotifierProvider);
       ref.invalidate(challengeProgressProvider);
       ref.invalidate(latestBodyAnalysisProvider);
+      ref.invalidate(profileProvider);
     });
     // The messenger sits below MaterialApp's Localizations, so its context has S.
     final messengerContext = _messengerKey.currentContext;

@@ -2418,6 +2418,36 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'差值'**
   String get challengeColDelta;
+
+  /// No description provided for @labelNickname.
+  ///
+  /// In zh, this message translates to:
+  /// **'昵称'**
+  String get labelNickname;
+
+  /// No description provided for @nicknameOptional.
+  ///
+  /// In zh, this message translates to:
+  /// **'选填'**
+  String get nicknameOptional;
+
+  /// No description provided for @errorMinAge.
+  ///
+  /// In zh, this message translates to:
+  /// **'需年满 {minAge} 岁才能使用'**
+  String errorMinAge(int minAge);
+
+  /// No description provided for @errorProfileIncomplete.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先完善个人资料'**
+  String get errorProfileIncomplete;
+
+  /// No description provided for @errorTermsNotAccepted.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先同意服务条款和隐私政策'**
+  String get errorTermsNotAccepted;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

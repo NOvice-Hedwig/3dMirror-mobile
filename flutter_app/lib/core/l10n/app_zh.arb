@@ -515,5 +515,17 @@
   "challengeColMetric": "指标",
   "challengeColCurrent": "当前",
   "challengeColTarget": "目标",
-  "challengeColDelta": "差值"
+  "challengeColDelta": "差值",
+  "labelNickname": "昵称",
+  "nicknameOptional": "选填",
+  "errorMinAge": "需年满 {minAge} 岁才能使用",
+  "@errorMinAge": {
+    "placeholders": {
+      "minAge": {
+        "type": "int"
+      }
+    }
+  },
+  "errorProfileIncomplete": "请先完善个人资料",
+  "errorTermsNotAccepted": "请先同意服务条款和隐私政策"
 }

@@ -1,23 +1,24 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/session_labels.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/router/app_router.dart';
 import '../../core/widgets/animate_widgets.dart';
 import '../../models/models.dart';
+import '../../providers/profile_provider.dart';
 import '../../services/api/session_api.dart';
 import '../../services/api/auth_api.dart';
 
-class InputScreen extends StatefulWidget {
+class InputScreen extends ConsumerStatefulWidget {
   const InputScreen({super.key});
-  @override State<InputScreen> createState() => _InputScreenState();
+  @override ConsumerState<InputScreen> createState() => _InputScreenState();
 }
 
-class _InputScreenState extends State<InputScreen> {
+class _InputScreenState extends ConsumerState<InputScreen> {
   double  _weight   = 0, _bodyFat = 0, _waist = 0;
   bool    _hasBf    = false, _hasWaist = false;
   WorkoutType _workout = WorkoutType.rest;
@@ -323,9 +324,10 @@ class _InputScreenState extends State<InputScreen> {
     final s = _s;
     try {
       final userId = await AuthApi.instance.getUserId() ?? '';
-      final prefs  = await SharedPreferences.getInstance();
-      final gender = prefs.getString('mirror_gender') ?? 'male';
-      final height = prefs.getDouble('mirror_height') ?? 170;
+      // The account's profile; onboarding (required by the router) sets both.
+      final profile = await ref.read(profileProvider.future);
+      final gender  = profile.gender!;
+      final height  = profile.heightCm!;
       final id     = DateTime.now().millisecondsSinceEpoch.toString();
 
       final body = BodyData(

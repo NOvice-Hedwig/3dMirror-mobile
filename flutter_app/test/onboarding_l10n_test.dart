@@ -1,14 +1,30 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mirror_3d/core/l10n/app_localizations.dart';
 import 'package:mirror_3d/core/router/app_router.dart';
 import 'package:mirror_3d/features/onboarding/onboarding_screen.dart';
 import 'package:mirror_3d/features/onboarding/photo_capture_screen.dart';
+import 'package:mirror_3d/providers/profile_provider.dart';
+import 'package:mirror_3d/services/api/profile_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Requests the fake backend received.
+final requests = <http.Request>[];
+
+/// A backend with an empty profile that echoes saved fields back.
+final emptyProfileBackend = MockClient((r) async {
+  requests.add(r);
+  final saved = r.method == 'PATCH' ? json.decode(r.body) as Map<String, dynamic> : {};
+  return http.Response(json.encode({'id': 'u1', 'onboarded': false, ...saved}), 200);
+});
 
 Future<void> pumpScreen(WidgetTester tester, Widget screen, String lang) async {
   tester.view.physicalSize = const Size(1200, 2600);
@@ -20,7 +36,9 @@ Future<void> pumpScreen(WidgetTester tester, Widget screen, String lang) async {
         builder: (_, __) => const Scaffold(body: Text('photo-capture'))),
     GoRoute(path: MirrorRoute.home, builder: (_, __) => const Scaffold(body: Text('home'))),
   ]);
-  await tester.pumpWidget(ProviderScope(child: MaterialApp.router(
+  await tester.pumpWidget(ProviderScope(
+    overrides: [profileApiProvider.overrideWithValue(ProfileApi(emptyProfileBackend))],
+    child: MaterialApp.router(
     routerConfig: router,
     locale: Locale(lang),
     supportedLocales: const [Locale('zh'), Locale('en')],
@@ -40,9 +58,12 @@ Finder richText(String text) => find.byWidgetPredicate(
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    requests.clear();
+  });
 
-  testWidgets('onboarding in English: every step translated; the goal id is stored',
+  testWidgets('onboarding in English: every step translated; the profile is saved to the account',
       (tester) async {
     await pumpScreen(tester, const OnboardingScreen(), 'en');
 
@@ -57,6 +78,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(richText('basics'), findsOneWidget);
+    expect(find.text('Nickname'), findsOneWidget);
+    expect(find.text('Optional'), findsOneWidget);
     expect(find.text('Female'), findsOneWidget);
     expect(find.text('25 yrs'), findsOneWidget);
     await tester.tap(find.text('Next'));
@@ -68,9 +91,17 @@ void main() {
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
 
+    final patch = requests.singleWhere((r) => r.method == 'PATCH');
+    final body = json.decode(patch.body) as Map<String, dynamic>;
+    expect(body['goal'], 'build_muscle');
+    expect(body['gender'], 'female');
+    expect(body['display_name'], '');                 // left empty: the server stores null
+    expect(body['birth_year'], DateTime.now().year - 25);
+    expect(body['height_cm'], 165);
+    expect(body['start_weight_kg'], 60);
+    // nothing about the profile or onboarding is kept on the device any more
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('mirror_goal'), 'build_muscle');
-    expect(prefs.getString('mirror_gender'), 'female');
+    expect(prefs.getKeys(), isEmpty);
     expect(find.text('photo-capture'), findsOneWidget);
   });
 
@@ -80,6 +111,13 @@ void main() {
     expect(find.text('我已阅读并同意《服务条款》'), findsOneWidget);
     expect(find.text('Terms of Service'), findsOneWidget);   // the English gloss under it
     expect(find.text('下一步'), findsOneWidget);
+    await tester.tap(find.text('我已阅读并同意《服务条款》'));
+    await tester.tap(find.text('我已阅读并同意《隐私政策》'));
+    await tester.pump();
+    await tester.tap(find.text('下一步'));
+    await tester.pumpAndSettle();
+    expect(find.text('昵称'), findsOneWidget);
+    expect(find.text('选填'), findsOneWidget);
   });
 
   testWidgets('photo capture in English and Chinese', (tester) async {
