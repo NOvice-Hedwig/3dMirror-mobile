@@ -84,6 +84,15 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS target_avatar_params  JSONB;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS challenge_goal        JSONB;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS challenge_start_date  DATE;
 
+-- ── Profile and onboarding (2026-12-06) ──────────────────────────────────────
+-- Value ranges are checked by the API (routers/users.py), like the session values.
+-- onboarded_at / terms_accepted_at: set once, when the account finishes onboarding.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS birth_year         SMALLINT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS goal               TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS start_weight_kg    NUMERIC(5,1);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarded_at       TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at  TIMESTAMPTZ;
+
 -- ── Daily log tables (same DDL as scripts/create_log_tables.py) ──────────────
 CREATE TABLE IF NOT EXISTS diet_logs (
     id           UUID          DEFAULT gen_random_uuid() PRIMARY KEY,

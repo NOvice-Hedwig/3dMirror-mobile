@@ -6,8 +6,10 @@ import asyncpg
 from fastapi import APIRouter, HTTPException, Depends, Header, Request
 from pydantic import BaseModel, Field
 
+import clock
 from api_errors import ApiError
 from database import Database
+from profile_rules import DISPLAY_NAME_MAX, clean_display_name
 from auth import rate_limit
 from auth.identity import (
     IdentityError, Phone, legacy_phone_digits, normalize_email, normalize_phone,
@@ -195,6 +197,9 @@ async def apple_sign_in(req: AppleReq):
         raise ApiError(400, "apple_token_invalid", f"Apple token invalid: {e}")
     apple_id = payload["sub"]
     email    = (payload.get("email") or "").strip().lower() or None
+    # Apple sends the name only on the first authorization: use it whenever the account
+    # has no name yet (new or existing), never overwrite one. Long names are cut, not refused.
+    name = (clean_display_name(req.full_name) or "")[:DISPLAY_NAME_MAX] or None
     pool = Database.pool()
     row  = await pool.fetchrow("SELECT id FROM users WHERE apple_id=$1", apple_id)
     is_new = row is None
@@ -203,9 +208,13 @@ async def apple_sign_in(req: AppleReq):
         await pool.execute(
             "INSERT INTO users (id, apple_id, email, display_name, created_at)"
             " VALUES ($1,$2,$3,$4,NOW())",
-            uid, apple_id, email, req.full_name)
+            uid, apple_id, email, name)
     else:
         uid = str(row["id"])
+        if name is not None:
+            await pool.execute(
+                "UPDATE users SET display_name = $2, updated_at = $3"
+                " WHERE id = $1 AND display_name IS NULL", uid, name, clock.now_utc())
     return AuthOut(user_id=uid, token=create_jwt(uid), is_new_user=is_new)
 
 
