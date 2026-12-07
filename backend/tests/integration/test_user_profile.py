@@ -94,7 +94,7 @@ def user(client):
 
 def row(uid: str):
     return db("SELECT display_name, gender, height_cm, birth_year, goal, start_weight_kg,"
-              "       onboarded_at, terms_accepted_at FROM users WHERE id = $1", uuid.UUID(uid))[0]
+              "       locale, onboarded_at, terms_accepted_at FROM users WHERE id = $1", uuid.UUID(uid))[0]
 
 
 # ── GET /users/me ─────────────────────────────────────────────────────────────
@@ -151,7 +151,7 @@ def test_patch_clears_display_name(client, user, value):
 
 @pytest.mark.parametrize("body", [
     {},
-    {"locale": "en"},                                   # not a profile field
+    {"locale": "fr"}, {"locale": "EN"}, {"locale": "zh_CN"}, {"locale": None},
     {"target_avatar_params": {}},                       # set via PUT /coach/target
     {"gender": "other"},
     {"gender": None},
@@ -165,6 +165,24 @@ def test_patch_rejects_invalid(client, user, body):
     r = client.patch("/users/me", json=body, headers=headers)
     assert r.status_code == 422, r.text
     assert row(uid)["gender"] is None
+
+
+@pytest.mark.parametrize("locale", ["en", "zh"])
+def test_patch_saves_locale(client, user, locale):
+    headers, uid = user
+    r = client.patch("/users/me", json={"locale": locale}, headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["locale"] == locale
+    assert row(uid)["locale"] == locale
+    assert client.get("/users/me", headers=headers).json()["locale"] == locale
+
+
+def test_patch_rejects_invalid_locale_without_saving(client, user):
+    headers, uid = user
+    client.patch("/users/me", json={"locale": "en"}, headers=headers)
+    r = client.patch("/users/me", json={"locale": "fr", "gender": "male"}, headers=headers)
+    assert r.status_code == 422, r.text
+    assert row(uid)["locale"] == "en" and row(uid)["gender"] is None
 
 
 def test_patch_requires_timezone(client, user):

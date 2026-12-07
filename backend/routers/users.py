@@ -25,9 +25,13 @@ router = APIRouter()
 
 Gender = Literal["female", "male"]
 Goal = Literal["lose_fat", "build_muscle", "recomp", "health"]
+# The app's supported languages (flutter_app/lib/core/l10n/app_*.arb).
+Locale = Literal["zh", "en"]
 
-# Profile fields that, once set, can be changed but not cleared.
+# Profile fields onboarding needs. Once set they can be changed but not cleared.
 REQUIRED_PROFILE = ("gender", "height_cm", "birth_year", "goal", "start_weight_kg")
+# locale is NOT NULL in the database.
+NOT_CLEARABLE = (*REQUIRED_PROFILE, "locale")
 
 MSG_BIRTH_YEAR = "出生年份需在 {lo}–{hi} 之间（年满 {min_age} 岁）"
 MSG_PROFILE_INCOMPLETE = "请先完善性别、身高、出生年份、目标和体重"
@@ -44,6 +48,7 @@ class ProfilePatch(BaseModel):
     birth_year:      Optional[int]   = None
     goal:            Optional[Goal]  = None
     start_weight_kg: Optional[float] = Field(None, gt=WEIGHT_GT_KG, lt=WEIGHT_LT_KG)
+    locale:          Optional[Locale] = None
 
     @field_validator("display_name")
     @classmethod
@@ -55,7 +60,7 @@ class ProfilePatch(BaseModel):
 
     @model_validator(mode="after")
     def _no_clearing_required(self):
-        cleared = [f for f in REQUIRED_PROFILE if f in self.model_fields_set and getattr(self, f) is None]
+        cleared = [f for f in NOT_CLEARABLE if f in self.model_fields_set and getattr(self, f) is None]
         if cleared:
             raise ValueError(f"cannot clear {', '.join(cleared)}")
         if not self.model_fields_set:

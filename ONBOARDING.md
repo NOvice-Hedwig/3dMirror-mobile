@@ -286,7 +286,7 @@ Returns `SessionOut`. Flutter then does `context.push('/result?id=<id>')`.
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `users` | `id UUID`, `phone UNIQUE`, `email CITEXT UNIQUE`, `apple_id UNIQUE`, `display_name`, `locale DEFAULT 'zh'`, `gender`, `height_cm`, `birth_year SMALLINT`, `goal`, `start_weight_kg`, `onboarded_at`, `terms_accepted_at`, `target_avatar_params JSONB`, `challenge_goal JSONB`, `challenge_start_date DATE`, timestamps | CHECK: at least one of phone/email/apple_id. Profile values are checked by the API, not the database (§6 "Profile and onboarding"). `locale` is still never written |
+| `users` | `id UUID`, `phone UNIQUE`, `email CITEXT UNIQUE`, `apple_id UNIQUE`, `display_name`, `locale DEFAULT 'zh'`, `gender`, `height_cm`, `birth_year SMALLINT`, `goal`, `start_weight_kg`, `onboarded_at`, `terms_accepted_at`, `target_avatar_params JSONB`, `challenge_goal JSONB`, `challenge_start_date DATE`, timestamps | CHECK: at least one of phone/email/apple_id. Profile values are checked by the API, not the database (§6 "Profile and onboarding"). `locale` can be set with `PATCH /users/me` (`zh`/`en`); the app doesn't send it yet (its language stays in device prefs) |
 | `sessions` | `user_id → users`, `body_data JSONB NOT NULL`, `avatar_params JSONB NOT NULL`, `activity_data JSONB`, `thumbnail_url`, `created_at` | Index `(user_id, created_at DESC)`. The core "check-in" record |
 | `body_photos` | `user_id`, `session_id → sessions (nullable)`, `angle ∈ {front,side,back}`, `file_path`, `llm_analysis JSONB` | `session_id` is never set. `llm_analysis` is **legacy**: no longer written or read since 2026-11-14, old rows kept (all `{}`) |
 | `body_analyses` | `user_id`, `created_at`, `status ∈ {ok,unavailable,failed}`, `model`, `photo_ids uuid[]`, four nullable `*_norm` proportions, `detail` | One row per photo analysis run. Contract in §6 |
@@ -329,7 +329,7 @@ Formats:
 | `POST /auth/apple` | `{identity_token, full_name?}` | `AuthOut`. `full_name` fills an empty `display_name` (new or existing account), never overwrites one |
 | `GET /auth/me` | — | `{id, phone, email, display_name, created_at}` |
 | `GET /users/me` | — | the above plus `locale, gender, height_cm, birth_year, goal, start_weight_kg, onboarded, target_avatar_params` (overlaps `/auth/me`) |
-| `PATCH /users/me` | `X-Timezone`; any of `display_name, gender, height_cm, birth_year, goal, start_weight_kg` | The profile, as `GET`. Only the fields sent change; others are 422. Ranges in §6 "Profile and onboarding"; 422 `birth_year_out_of_range` |
+| `PATCH /users/me` | `X-Timezone`; any of `display_name, gender, height_cm, birth_year, goal, start_weight_kg, locale` | The profile, as `GET`. Only the fields sent change; others are 422. Ranges in §6 "Profile and onboarding"; 422 `birth_year_out_of_range` |
 | `POST /users/me/onboarding` | `{terms_accepted: true}` | The profile with `onboarded: true`. 400 `profile_incomplete` unless gender, height, birth year, goal and start weight are set; 422 `terms_not_accepted`. Repeats keep the first timestamps |
 | `POST /sessions` | `SessionIn {user_id, body_data, avatar_params, activity_data?, thumbnail_url?}` | `SessionOut` |
 | `GET /sessions?limit=30` | — | `SessionOut[]` newest first |
@@ -492,7 +492,7 @@ Environment variables only (§2.2), read at **import time** as module globals in
   | File | Strings |
   |---|---|
   | `features/home/home_screen.dart` | `数据加载失败，请检查网络连接` (154), `重试` (160) |
-  | `features/home/widgets/mirror_hud.dart` | `NOW` (79), `TARGET` (97), `摄入` (114), `消耗` (124), `运动` (138), `睡眠` (144), `连续 $streak 天` (184, needs a placeholder) |
+  | `features/home/widgets/mirror_hud.dart` | `NOW` (79), `TARGET` (97), `摄入` (114), `消耗` (124), `运动` (138), `睡眠` (144), `连续 $streak 天` (184, needs a placeholder). These are the home screen labels; still shown in Chinese on the English home screen (seen 2026-12-06, §8.2 #24) |
   | `features/result/result_screen.dart` | `加载失败` (102), `重试` (106), `返回` (138), `BODY  ·  METRICS` (181), `你的体重` (215), `SAVE  ·  SHARE` (271), `TIME · COMPARE` (285), `NOW` (324), `体脂率` (362), `瘦体重` (400), `腰围` (426) |
   | `core/widgets/body_viewport.dart` | `拖动旋转` (56; shown in Chinese on the English Predict and Compare screens, seen 2026-12-05) |
   | `features/home/widgets/unity_view_wrapper.dart` | `UNITY ✓` (178, debug badge) |
@@ -603,8 +603,9 @@ Onboarding and the profile belong to the **account**, not the device (`backend/r
   | `birth_year` | From (local year − 100) to (local year − `MIN_AGE_YEARS`), in the `X-Timezone` year; 422 `birth_year_out_of_range` otherwise. The app sends local year − chosen age |
   | `goal` | `lose_fat`, `build_muscle`, `recomp`, `health` |
   | `start_weight_kg` | Over 20 and under 300, the session weight range (the picker offers 30–150) |
+  | `locale` | `zh` or `en`, the app's supported languages (`Locale` in `backend/routers/users.py`); exact match, so `EN` or `zh_CN` are 422. Not sent by the app yet |
 
-  Gender, height, birth year, goal and start weight can be changed but not cleared (422), since onboarding requires them.
+  Gender, height, birth year, goal and start weight can be changed but not cleared (422), since onboarding requires them. `locale` can't be cleared either (the column is NOT NULL, default `zh`). `target_avatar_params` is not accepted here (422); see the note below.
 - **Minimum age (product/legal decision): 18.** The app collects body photos and health data, so users must be adults. It is one constant on each side: `MIN_AGE_YEARS` in `backend/profile_rules.py` (enforced on `birth_year`) and `kMinAgeYears` in `flutter_app/lib/constants/profile_rules.dart` (the onboarding age picker). Change both together; `test_profile_rules.py` and `profile_onboarding_test.dart` assert the value.
 - **Nickname:** optional in onboarding, shown on the Me header and edited by tapping it. Empty shows "3D Mirror user" / "3D Mirror 用户" (`meUserName`). Apple sign-in fills an empty `display_name` from Apple's name (sent only on the first authorization) for new and existing accounts, cut to 30 characters, and never overwrites one.
 - **Me header masking** (`features/me/account_mask.dart`): phones show the country code and the first 3 and last 2 digits of the national number (`+86 138 ****** 01`); a value that doesn't parse as a phone keeps only its last 2 digits; emails show the first 2 characters of the local part.
@@ -614,6 +615,11 @@ Onboarding and the profile belong to the **account**, not the device (`backend/r
 > - `input_screen` passes the profile's `gender` and `height_cm` to `AvatarParams.fromBodyData` (`models.dart`), instead of device settings with a `'male'` / 170 fallback. The avatar-owned files are unchanged.
 > - Effect: new devices use the real values, and accounts sharing a device no longer inherit each other's. Every session saved before 2026-12-06 has `gender: female` (the old onboarding default) in `avatar_params`.
 > - `result_screen.dart` and `unity_view_wrapper.dart` still read gender from the session's `avatar_params`, not from the profile.
+
+> **Note for the avatar owner: the target avatar (`users.target_avatar_params`).**
+> - `PUT /coach/target` is the only write path. `PATCH /users/me` rejects the field (422), so the column holds only validated values.
+> - Its shape is `TargetAvatarParams` in `backend/routers/coach.py` (seven `*_norm` floats and `gender`), matching the app's `AvatarParams` without the lighting and photo fields. Changing it is your call; update the model and `test_coach_target_roundtrip_via_users_me` together.
+> - It is saved but never loaded back: `GET /users/me` returns it and nothing reads it (§8.2 "Other logic bugs", "Target avatar").
 
 ### Time rule (since 2026-10-12)
 
@@ -646,8 +652,8 @@ Onboarding and the profile belong to the **account**, not the device (`backend/r
 | Backend photo analysis (integration) | `backend/tests/integration/test_photo_analysis_api.py`, 9 tests | **9 pass** in-process against the disposable database (needs `body_analyses`, i.e. `migration.sql` applied); uploads go to a temp dir |
 | Backend API error codes | `backend/tests/test_api_errors.py`, 4 tests | **4 pass**: `{detail, code}` shape and headers; plain `HTTPException` and validation errors unchanged |
 | Backend coach cards (2026-11-16) | `backend/tests/test_coach_cards.py`, 11 tests | **11 pass**: every card's code and params, the exact Chinese title/body, sort order, JSON shape, and the full set of codes (no DB) |
-| Backend profile rules (unit, 2026-12-06) | `backend/tests/test_profile_rules.py`, 35 tests | **35 pass**: the minimum age, the birth-year range, nickname cleaning, and the `PATCH /users/me` model (only fields sent, unknown fields, clearing, every range boundary, enums) (no DB) |
-| Backend profile and onboarding (integration, 2026-12-06) | `backend/tests/integration/test_user_profile.py`, 31 tests | **31 pass** in-process against the disposable database: `GET`/`PATCH /users/me`, the birth-year range in the local year (frozen at 23:30 on 31 Dec in New York), `POST /users/me/onboarding` (incomplete profile, terms, first timestamps kept, per account), and Apple sign-in filling an empty name for new and existing accounts without overwriting one (Apple's token check replaced) |
+| Backend profile rules (unit, 2026-12-06) | `backend/tests/test_profile_rules.py`, 46 tests | **46 pass**: the minimum age, the birth-year range, nickname cleaning, and the `PATCH /users/me` model (only fields sent, unknown fields including `target_avatar_params`, clearing, every range boundary, enums, `locale`) (no DB) |
+| Backend profile and onboarding (integration, 2026-12-06) | `backend/tests/integration/test_user_profile.py`, 37 tests | **37 pass** in-process against the disposable database: `GET`/`PATCH /users/me` (including saving `locale` and rejecting other values without saving), the birth-year range in the local year (frozen at 23:30 on 31 Dec in New York), `POST /users/me/onboarding` (incomplete profile, terms, first timestamps kept, per account), and Apple sign-in filling an empty name for new and existing accounts without overwriting one (Apple's token check replaced) |
 | Flutter | `test/body_analysis_test.dart`, `login_identity_test.dart`, `api_http_test.dart`, `home_provider_error_test.dart`, 41 tests | **41 pass** |
 | Flutter i18n (2026-11-15) | `test/l10n_test.dart` (ARB parity, Chinese-literal check, locale resolution, persistence, runtime switch) and `test/error_text_test.dart` (code → text in both languages, response parsing, fallbacks), 23 tests | **23 pass** |
 | Flutter smoke test (2026-11-15) | `flutter_app/test/widget_test.dart`, 2 tests | **2 pass**: pumps the real app root (`MirrorApp` in a `ProviderScope`) and checks a signed-out start shows the login screen, in Chinese and in English. Replaced the counter template, which didn't compile |
@@ -657,7 +663,7 @@ Onboarding and the profile belong to the **account**, not the device (`backend/r
 | Flutter Me profile (2026-12-06) | `test/me_profile_test.dart`, 10 tests | **10 pass**: phone, email and unparseable masking; the header with and without a nickname in both languages; a long nickname on one line; editing and clearing the nickname; a failed save keeping the sheet open |
 | Flutter records (2026-11-16) | `test/records_l10n_test.dart`, 17 tests | **17 pass**: workout-type and intensity labels (Chinese unchanged), the predict error code, and the input, history, snapshot and predict screens in English and Chinese with no overflow, including history compare mode without a prediction, the snapshot values sharing one baseline, and the English input title. Since 2026-12-05 it also covers predictions with null body fat and waist (`—`), the `trend_capped` caption in both languages, and the predict-to-avatar mappings on Predict and Compare. The tests with predicted numbers ignore RenderFlex overflows, because the 1-em-per-glyph test font is far wider than the display fonts; that layout is checked on the emulator |
 | Flutter Me and Coach (2026-11-16) | `test/coach_me_l10n_test.dart`, 9 tests | **9 pass**: coach codes match `coach.py`, Chinese card text equals the server's, English text with params, fallbacks, JSON parsing, the coach, exercise library and challenge screens in English, and the goal-slider label column (fits the widest label; 52 in Chinese) |
-| **Backend total** (2026-12-06) | `pytest tests` with the integration environment variables set | **300 pass, 0 fail** |
+| **Backend total** (2026-12-06) | `pytest tests` with the integration environment variables set | **317 pass, 0 fail** |
 | **Flutter total** | `flutter test` | **135 pass, 0 fail** (2026-12-06) |
 | iOS/macOS | `RunnerTests.swift` | Xcode template stubs |
 
@@ -799,6 +805,9 @@ All verified by the integration tests in §7.
 19. **Exercise library: the Back link overlaps the LIBRARY title (low priority, 2026-11-16).** In `exercise_library_screen.dart` the masthead is a `Stack` sized by the centred title, so `Positioned(left: 0)` places Back inside the title's own width. Same in both languages; not an i18n change. Fix: give the `Stack` the full width (e.g. `SizedBox(width: double.infinity)`), or use a `Row` like the challenge masthead.
 20. **Large numbers overlap their captions (low priority, 2026-11-16).** The display font's descenders (the "3" in "13.1" on Predict, the "30" above `DAYS · REMAINING` on Challenge, and the "5" in the predicted weight "54.0" above the "−4.0 kg" delta on Predict, seen 2026-12-05) reach into the text below. Same in both languages. Fix: more spacing below `displayHero` numbers, or a `height`/`TextHeightBehavior` that includes descenders.
 21. **Predict's "HISTORY · COMPARE" button does nothing (2026-12-05).** Its handler in `predict_screen.dart` (line 208) is `onPressed: () {}`, already empty at `a62d365`. Same in both languages. History is reachable only by swiping down on the home screen. Fix: navigate to the history route (compare mode) from this button.
+22. **The input screen's Female/Male toggle is never used (2026-12-06).** `_genderToggle()` in `input_screen.dart` (line 194) sets `_gender`, but saving uses the profile's gender (§6 "Profile and onboarding"), and the toggle was already ignored when saving before that. Same in both languages. Fix: remove the toggle, or make it edit the profile's gender with `PATCH /users/me`.
+23. **Onboarding: empty space above the basics step (low priority, 2026-12-06).** On the "About you" step the content sits well below the progress bar (seen on the emulator in both languages). Likely cause: the step `AnimatedSwitcher` (`onboarding_screen.dart` line 104) uses the default layout, which centres the step vertically in the `Expanded`. Present before #17. Fix: a `layoutBuilder` that aligns to the top.
+24. **For the avatar owner: home screen labels are still Chinese in English (2026-12-06).** On the English home screen the HUD shows `摄入`, `消耗`, `运动`, `睡眠` and `连续 0 天`. They are in `mirror_hud.dart`, avatar-owned and listed in §6 "i18n" (part of #3).
 
 **Other logic bugs:**
 - **Coach recovery card never triggers:** it checks `activity_data.get("type") == "无氧"`, but `sessions.activity_data` uses `workout_type` with English enum values (`strength`…). Workouts logged via the FAB go to `workout_logs`, which coach doesn't read. "Training days" counts distinct session days, not workouts.

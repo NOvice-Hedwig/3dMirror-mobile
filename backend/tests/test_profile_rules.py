@@ -50,9 +50,26 @@ def test_patch_empty_body_is_rejected():
         ProfilePatch()
 
 
-def test_patch_unknown_field_is_rejected():
+@pytest.mark.parametrize("field", ["target_avatar_params", "onboarded_at", "phone"])
+def test_patch_unknown_field_is_rejected(field):
     with pytest.raises(ValidationError):
-        ProfilePatch(gender="male", locale="en")
+        ProfilePatch(gender="male", **{field: {}})
+
+
+@pytest.mark.parametrize("locale", ["zh", "en"])
+def test_patch_accepts_supported_locales(locale):
+    assert ProfilePatch(locale=locale).locale == locale
+
+
+@pytest.mark.parametrize("locale", ["fr", "EN", "zh_CN", "zh-Hans", "", 1])
+def test_patch_rejects_other_locales(locale):
+    with pytest.raises(ValidationError):
+        ProfilePatch(locale=locale)
+
+
+def test_patch_cannot_clear_locale():
+    with pytest.raises(ValidationError, match="cannot clear locale"):
+        ProfilePatch(locale=None)
 
 
 @pytest.mark.parametrize("field", ["gender", "height_cm", "birth_year", "goal", "start_weight_kg"])
