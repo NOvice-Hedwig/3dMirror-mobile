@@ -1,8 +1,7 @@
-// Smoke test: the real app root (MirrorApp: router, theme, localizations, session
+// Smoke test: the real app root (AppSession and MirrorApp: router, theme, localizations, session
 // listener) starts and, with no stored session, shows the login screen.
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mirror_3d/main.dart';
@@ -14,10 +13,7 @@ void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   Future<void> pumpApp(WidgetTester tester, AppLanguage language) async {
-    await tester.pumpWidget(ProviderScope(
-      overrides: [initialAppLanguageProvider.overrideWithValue(language)],
-      child: const MirrorApp(),
-    ));
+    await tester.pumpWidget(AppSession(initialLanguage: language));
     // Router redirect (async prefs read) and the entrance animations.
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));

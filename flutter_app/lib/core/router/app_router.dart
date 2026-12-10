@@ -64,7 +64,10 @@ String? routeRedirect({
   return null;
 }
 
-final GoRouter appRouter = GoRouter(
+/// A new router for each app session (see AppSession in main.dart). A session's screens
+/// live in its own navigator, so ending the session discards them instead of moving them,
+/// mid-transition, onto the next session's providers.
+GoRouter createAppRouter() => GoRouter(
   initialLocation: MirrorRoute.auth,
   redirect: (context, state) async {
     final prefs = await SharedPreferences.getInstance();
