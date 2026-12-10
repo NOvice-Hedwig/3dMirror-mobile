@@ -47,6 +47,7 @@ class CountUpText extends StatelessWidget {
     this.duration = const Duration(milliseconds: 650),
     this.prefix = '',
     this.suffix = '',
+    this.textHeightBehavior,
   });
 
   final double value;
@@ -55,6 +56,12 @@ class CountUpText extends StatelessWidget {
   final Duration duration;
   final String prefix;
   final String suffix;
+
+  /// Passed to the [Text]. Default: none (the ambient behaviour). Big Cormorant numbers whose
+  /// style has `height` below about 1.16 pass `TextHeightBehavior(applyHeightToLastDescent:
+  /// false)`, so the box keeps the font's full descent and the digit tails don't reach the
+  /// text below (§8.2 #20).
+  final TextHeightBehavior? textHeightBehavior;
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +72,7 @@ class CountUpText extends StatelessWidget {
       builder: (_, v, __) => Text(
         '$prefix${v.toStringAsFixed(fractionDigits)}$suffix',
         style: style,
+        textHeightBehavior: textHeightBehavior,
       ),
     );
   }

@@ -14,6 +14,7 @@ import 'package:http/testing.dart';
 import 'package:mirror_3d/core/l10n/app_localizations.dart';
 import 'package:mirror_3d/core/l10n/error_text.dart';
 import 'package:mirror_3d/core/l10n/session_labels.dart';
+import 'package:mirror_3d/core/theme/design_tokens.dart';
 import 'package:mirror_3d/core/widgets/body_viewport.dart';
 import 'package:mirror_3d/features/compare/compare_screen.dart';
 import 'package:mirror_3d/features/history/history_screen.dart';
@@ -64,6 +65,22 @@ double baselineY(WidgetTester tester, Finder f) {
   final box = tester.renderObject<RenderBox>(f);
   final top = box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
   return box.localToGlobal(Offset(0, top)).dy;
+}
+
+/// Space below the baseline of the Text matched by [f], minus the font's own descent at the
+/// same size. Negative means descenders (the tail of "3", "5", "7", "9" in Cormorant) reach
+/// past the box into whatever is below (§8.2 #20). The box height is whole pixels, so allow
+/// about half a pixel.
+double spaceBelowBaselineMinusDescent(WidgetTester tester, Finder f, TextStyle style) {
+  final box = tester.renderObject<RenderBox>(f);
+  final below = box.size.height - box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
+  final natural = TextPainter(
+    text: TextSpan(text: '0', style: TextStyle(
+        fontFamily: style.fontFamily, fontFamilyFallback: style.fontFamilyFallback,
+        fontSize: style.fontSize)),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  return below - (natural.height - natural.computeDistanceToActualBaseline(TextBaseline.alphabetic));
 }
 
 Finder richText(String text) => find.byWidgetPredicate(
@@ -228,6 +245,24 @@ void main() {
         expect(find.text('—'), findsNothing);
         expect(find.text('Limited to a realistic pace'), findsNothing);
       });
+    });
+
+    testWidgets('predict: the big numbers keep room for descenders; units share their baseline '
+        '(§8.2 #20)', (tester) async {
+      respond = (req) => req.url.path == '/predict' ? jsonResponse(_metrics) : jsonResponse([]);
+      for (final lang in ['en', 'zh']) {
+        await pumpScreen(tester, const PredictScreen(), lang);
+        for (final (number, unit, style) in [
+          ('59.0', 'kg', MirrorText.displayHero),
+          ('21.0', '%', MirrorText.displayXl),
+        ]) {
+          expect(spaceBelowBaselineMinusDescent(tester, find.text(number), style),
+              greaterThanOrEqualTo(-0.5), reason: '$lang $number');
+          expect(baselineY(tester, find.text(unit).first),
+              closeTo(baselineY(tester, find.text(number)), 0.01), reason: '$lang $unit');
+        }
+        expect(tester.takeException(), isNull, reason: lang);
+      }
     });
 
     testWidgets('history in English: empty state, then a list', (tester) async {

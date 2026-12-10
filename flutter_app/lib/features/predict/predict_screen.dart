@@ -13,6 +13,9 @@ import '../../models/predict_models.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/predict_provider.dart';
 
+/// Keeps the full font descent below the big numbers (see [CountUpText.textHeightBehavior]).
+const _fullDescent = TextHeightBehavior(applyHeightToLastDescent: false);
+
 class PredictScreen extends ConsumerStatefulWidget {
   const PredictScreen({super.key});
 
@@ -272,21 +275,25 @@ class _PredictScreenState extends ConsumerState<PredictScreen> {
         // 英雄数字 — 预测体重
         Text(_s.predictedWeight, style: MirrorText.overline),
         const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            CountUpText(
-              value: m.predictedWeightKg,
-              style: MirrorText.displayHero,
-              fractionDigits: 1,
-              duration: MirrorDuration.xslow,
-            ),
-            const SizedBox(width: 8),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text('kg', style: MirrorText.unitLg),
-            ),
-          ],
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              CountUpText(
+                value: m.predictedWeightKg,
+                style: MirrorText.displayHero,
+                fractionDigits: 1,
+                duration: MirrorDuration.xslow,
+                textHeightBehavior: _fullDescent,
+              ),
+              const SizedBox(width: 8),
+              Text('kg', style: MirrorText.unitLg),
+            ],
+          ),
         ),
         const SizedBox(height: 4),
         DeltaText(delta: m.weightDeltaKg, unit: 'kg'),
@@ -312,21 +319,25 @@ class _PredictScreenState extends ConsumerState<PredictScreen> {
                     const SizedBox(height: 10),
                     // null: not enough body-fat data for a trend
                     if (m.predictedBodyFatPct case final fat?) ...[
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          CountUpText(
-                            value: fat,
-                            style: MirrorText.displayXl,
-                            fractionDigits: 1,
-                            duration: MirrorDuration.xslow,
-                          ),
-                          const SizedBox(width: 4),
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: Text('%', style: MirrorText.unitLg),
-                          ),
-                        ],
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            CountUpText(
+                              value: fat,
+                              style: MirrorText.displayXl,
+                              fractionDigits: 1,
+                              duration: MirrorDuration.xslow,
+                              textHeightBehavior: _fullDescent,
+                            ),
+                            const SizedBox(width: 4),
+                            Text('%', style: MirrorText.unitLg),
+                          ],
+                        ),
                       ),
                       DeltaText(delta: m.bodyFatDeltaPct!, unit: '%'),
                     ] else

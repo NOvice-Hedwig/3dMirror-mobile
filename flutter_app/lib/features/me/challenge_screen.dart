@@ -339,8 +339,14 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
           offsetY: 10,
           child: Column(
             children: [
-              Text('${progress.daysRemaining}',
-                  style: MirrorText.displayHero),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('${progress.daysRemaining}',
+                    style: MirrorText.displayHero,
+                    // Keep the full font descent so digit tails clear the caption (§8.2 #20).
+                    textHeightBehavior:
+                        const TextHeightBehavior(applyHeightToLastDescent: false)),
+              ),
               const SizedBox(height: 4),
               Text(_s.challengeDaysRemaining, style: MirrorText.overline),
             ],

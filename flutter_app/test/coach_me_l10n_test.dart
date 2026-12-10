@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mirror_3d/core/l10n/app_localizations.dart';
 import 'package:mirror_3d/core/l10n/coach_text.dart';
+import 'package:mirror_3d/core/theme/design_tokens.dart';
 import 'package:mirror_3d/features/coach/coach_screen.dart';
 import 'package:mirror_3d/features/coach/exercise_library_screen.dart';
 import 'package:mirror_3d/features/me/challenge_screen.dart';
@@ -46,6 +47,21 @@ final fakeClient = MockClient((req) async => respond(req));
 http.Response jsonResponse(Object body, [int status = 200]) => http.Response.bytes(
     utf8.encode(json.encode(body)), status,
     headers: {'content-type': 'application/json; charset=utf-8'});
+
+/// Space below the baseline of the Text matched by [f], minus the font's own descent at the
+/// same size. Negative means descenders reach past the box into the text below (§8.2 #20).
+/// The box height is whole pixels, so allow about half a pixel.
+double spaceBelowBaselineMinusDescent(WidgetTester tester, Finder f, TextStyle style) {
+  final box = tester.renderObject<RenderBox>(f);
+  final below = box.size.height - box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
+  final natural = TextPainter(
+    text: TextSpan(text: '0', style: TextStyle(
+        fontFamily: style.fontFamily, fontFamilyFallback: style.fontFamilyFallback,
+        fontSize: style.fontSize)),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  return below - (natural.height - natural.computeDistanceToActualBaseline(TextBaseline.alphabetic));
+}
 
 void main() {
   final zh = lookupS(const Locale('zh'));
@@ -247,6 +263,9 @@ void main() {
       });
       await pumpScreen(tester, const ChallengeScreen(), 'en');
       expect(find.text('DAYS  ·  REMAINING'), findsOneWidget);
+      // §8.2 #20: the big day count keeps room for its descenders above the caption.
+      expect(spaceBelowBaselineMinusDescent(tester, find.text('15'), MirrorText.displayHero),
+          greaterThanOrEqualTo(-0.5));
       expect(find.text('METRIC'), findsOneWidget);
       expect(find.text('Weight'), findsOneWidget);
       await tester.tap(find.text("Give up this month's challenge"));
