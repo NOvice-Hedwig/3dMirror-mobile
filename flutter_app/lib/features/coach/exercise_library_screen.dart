@@ -133,9 +133,23 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
       Padding(
         padding: const EdgeInsets.fromLTRB(
             MirrorSpacing.pagePad, 20, MirrorSpacing.pagePad, 12),
-        child: Stack(
-          alignment: Alignment.center,
+        child: Row(
           children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: GestureDetector(
+                  onTap: () => context.pop(),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.arrow_back_ios_new_rounded,
+                        size: 13, color: MirrorColors.text3),
+                    const SizedBox(width: 4),
+                    Text(_s.btnBack, style: MirrorText.bodyS.copyWith(
+                        color: MirrorColors.text3)),
+                  ]),
+                ),
+              ),
+            ),
             Text(
               _s.libraryMasthead,
               style: MirrorText.overline.copyWith(
@@ -144,19 +158,7 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                   letterSpacing: 4.0),
               textAlign: TextAlign.center,
             ),
-            Positioned(
-              left: 0,
-              child: GestureDetector(
-                onTap: () => context.pop(),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.arrow_back_ios_new_rounded,
-                      size: 13, color: MirrorColors.text3),
-                  const SizedBox(width: 4),
-                  Text(_s.btnBack, style: MirrorText.bodyS.copyWith(
-                      color: MirrorColors.text3)),
-                ]),
-              ),
-            ),
+            const Expanded(child: SizedBox()),
           ],
         ),
       ),

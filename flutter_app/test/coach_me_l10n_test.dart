@@ -210,6 +210,22 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('exercise library: the Back link does not overlap the centred title (§8.2 #19)',
+        (tester) async {
+      for (final lang in ['en', 'zh']) {
+        await pumpScreen(tester, const ExerciseLibraryScreen(), lang);
+        final title = tester.getRect(find.text('LIBRARY'));
+        // The Back link: the icon and its label share the innermost Row.
+        final back = tester.getRect(find.ancestor(
+            of: find.byIcon(Icons.arrow_back_ios_new_rounded),
+            matching: find.byType(Row)).first);
+        expect(back.right, lessThan(title.left), reason: lang);
+        final screenWidth = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+        expect(title.center.dx, closeTo(screenWidth / 2, 0.5), reason: lang);
+        expect(tester.takeException(), isNull);
+      }
+    });
+
     testWidgets('challenge setup and progress in English', (tester) async {
       respond = (_) => jsonResponse(
           {'detail': '未设定挑战目标', 'code': 'challenge_not_set'}, 404);
