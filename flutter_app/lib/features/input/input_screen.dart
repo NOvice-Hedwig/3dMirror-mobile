@@ -76,18 +76,6 @@ class _InputScreenState extends ConsumerState<InputScreen> {
                   )),
                 ),
 
-                // ── Gender toggle ────────────────────────────────────────────
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: MirrorSpacing.pagePad),
-                  sliver: SliverToBoxAdapter(child: FadeSlideIn(
-                    delay: const Duration(milliseconds: 240),
-                    duration: const Duration(milliseconds: 400),
-                    offsetY: 8,
-                    child: _genderToggle(),
-                  )),
-                ),
-                const SliverToBoxAdapter(child: SizedBox(height: 24)),
-
                 // ── "BODY · DATA" section label ──────────────────────────────
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: MirrorSpacing.pagePad),
@@ -190,41 +178,6 @@ class _InputScreenState extends ConsumerState<InputScreen> {
       const SizedBox(height: 4),
     ],
   );
-
-  Widget _genderToggle() {
-    return Container(
-      height: 44,
-      decoration: BoxDecoration(
-          color: MirrorColors.bg2,
-          borderRadius: BorderRadius.circular(MirrorRadius.md)),
-      padding: const EdgeInsets.all(3),
-      child: Row(
-        children: ['female', 'male'].map((g) {
-          final sel = _gender == g;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _gender = g),
-              child: AnimatedContainer(
-                duration: MirrorDuration.fast,
-                decoration: BoxDecoration(
-                  color: sel ? MirrorColors.surface : Colors.transparent,
-                  borderRadius: BorderRadius.circular(MirrorRadius.sm),
-                ),
-                alignment: Alignment.center,
-                child: Text(g == 'male' ? _s.genderMale : _s.genderFemale,
-                    style: MirrorText.body.copyWith(
-                      color: sel ? MirrorColors.text1 : MirrorColors.text3,
-                      fontWeight: sel ? FontWeight.w500 : FontWeight.w300,
-                    )),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  String _gender = 'female';
 
   Widget _activitySection() {
     const types = [

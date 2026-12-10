@@ -460,5 +460,14 @@ void main() {
       expect(find.text('休息日'), findsOneWidget);
       expect(find.text('生成角色'), findsOneWidget);
     });
+
+    testWidgets('input has no gender toggle; gender comes from the profile (§8.2 #22)',
+        (tester) async {
+      for (final (lang, s) in [('en', en), ('zh', zh)]) {
+        await pumpScreen(tester, const InputScreen(), lang);
+        expect(find.text(s.genderFemale), findsNothing, reason: lang);
+        expect(find.text(s.genderMale), findsNothing, reason: lang);
+      }
+    });
   });
 }
