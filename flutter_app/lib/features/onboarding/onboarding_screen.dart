@@ -105,6 +105,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 duration: MirrorDuration.slow,
                 switchInCurve: MirrorCurve.pageSlide,
                 switchOutCurve: MirrorCurve.pageSlide,
+                // Steps start at the top; the default layout centres shorter steps (§8.2 #23).
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [...previous, if (current != null) current],
+                ),
                 transitionBuilder: (child, animation) {
                   final slide = Tween(
                     begin: Offset(_goingForward ? 0.08 : -0.08, 0),

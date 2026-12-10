@@ -122,6 +122,26 @@ void main() {
     expect(find.text('选填'), findsOneWidget);
   });
 
+  testWidgets('each step starts at the top, just below the progress bar (§8.2 #23)',
+      (tester) async {
+    await pumpScreen(tester, const OnboardingScreen(), 'en');
+    double stepGap() {
+      final switcher = find.byType(AnimatedSwitcher).first;   // the step switcher
+      final step = find.descendant(of: switcher, matching: find.byType(SingleChildScrollView));
+      return tester.getTopLeft(step.first).dy - tester.getTopLeft(switcher).dy;
+    }
+    expect(stepGap(), 0, reason: 'consent');
+    await tester.tap(find.text('I have read and agree to the Terms of Service'));
+    await tester.tap(find.text('I have read and agree to the Privacy Policy'));
+    await tester.pump();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(stepGap(), 0, reason: 'basics');
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(stepGap(), 0, reason: 'goal');
+  });
+
   testWidgets('photo capture in English and Chinese', (tester) async {
     await pumpScreen(tester, const PhotoCaptureScreen(), 'en');
     expect(find.text('BODY SCAN'), findsOneWidget);
