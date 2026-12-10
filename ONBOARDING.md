@@ -636,6 +636,17 @@ Onboarding and the profile belong to the **account**, not the device (`backend/r
 > - With only the first change, the number boxes grow at the bottom, and the bottom-aligned units drop below the digits. Measured on the emulator (Pixel 8, 2.625 px per dp): "kg" moved down 32 px (about 12 dp), from 10 px above the baseline to 22 px below it, and "%" moved down 19 px (about 7 dp).
 > - Optional: wrap each row in `FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft)` with `mainAxisSize: MainAxisSize.min`, as on Predict.
 
+### App sessions and navigation (since 2026-12-10)
+
+- **One provider container and one router per sign-in session (§8.2 #27).** `AppSession` (`main.dart`) creates a `ProviderContainer` and a `GoRouter` from `createAppRouter()` (`app_router.dart`). When the session ends (sign-out, or a 401 for the stored token), it replaces both, rebuilds the app under them starting at `/auth`, and disposes the old ones. The global `appRouter` no longer exists.
+- **What this changes on screen:** at a session end the old screens are unmounted immediately, with no page transition. Before, they faded out on the way to `/auth`.
+
+> **Note for the avatar owner: navigating after the AppSession change.**
+> - **Navigate through `context`:** `context.go` / `context.push` / `context.pop`, or `GoRouter.of(context)`. These reach the current session's router. Don't keep a router, a `ProviderContainer` or a `ref` in a static or global field, and don't call `createAppRouter()` yourself. A stored one belongs to a session that may have ended.
+> - **After an `await`,** check `mounted` before using `context` or `ref`. The session can end during the wait, and its container is then disposed.
+> - **Your files need no change (checked 2026-12-10):** `home_screen.dart` navigates with `context.push` (Predict, History, photo capture, Snapshots) and `result_screen.dart` with `context.pop`. `mirror_hud.dart`, `body_viewport.dart`, `unity_view_wrapper.dart`, `unity_bridge.dart` and `models.dart` don't navigate. The only code that used `appRouter` was in `main.dart`.
+> - **Unity view:** home's Unity view is disposed at a session end with the rest of the old screens and created again after the next sign-in. It was already disposed then, because `/auth` is outside the shell that holds home.
+
 ### Time rule (since 2026-10-12)
 
 - **Calendar dates are the user's local date**, never the server's or the database's.
