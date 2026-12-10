@@ -117,7 +117,8 @@ final GoRouter appRouter = GoRouter(
         ),
         GoRoute(
           path: MirrorRoute.history,
-          pageBuilder: (c, s) => _fade(s, const HistoryScreen()),
+          pageBuilder: (c, s) => _fade(s, HistoryScreen(
+            startInCompare: s.uri.queryParameters['compare'] == '1')),
         ),
         GoRoute(
           path: MirrorRoute.predict,

@@ -13,7 +13,11 @@ import '../../providers/predict_provider.dart';
 import '../../services/api/session_api.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
-  const HistoryScreen({super.key});
+  const HistoryScreen({super.key, this.startInCompare = false});
+
+  /// Open in compare mode with the oldest and newest sessions selected
+  /// (`/history?compare=1`, from Predict's HISTORY · COMPARE button).
+  final bool startInCompare;
 
   @override
   ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
@@ -35,7 +39,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Future<void> _load() async {
     try {
       final s = await SessionApi.instance.list();
-      if (mounted) setState(() { _sessions = s; _loading = false; });
+      if (mounted) {
+        setState(() {
+          _sessions = s;
+          _loading = false;
+          if (widget.startInCompare && s.isNotEmpty) _enterCompare();
+        });
+      }
     } catch (e) {
       // On 401 the app root has already redirected to login and this screen may be gone.
       if (mounted) setState(() { _error = e.toString(); _loading = false; });
@@ -50,6 +60,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         _selectedIds.add(id);
       }
     });
+  }
+
+  /// Select mode, with the oldest and newest sessions preselected when there are two or more.
+  /// Call inside setState.
+  void _enterCompare() {
+    _selectMode = true;
+    if (_sessions.length >= 2) {
+      _selectedIds
+        ..add(_sessions.last.id)
+        ..add(_sessions.first.id);
+    }
   }
 
   void _goCompare() {
@@ -258,14 +279,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     padding: const EdgeInsets.symmetric(
         horizontal: MirrorSpacing.pagePad, vertical: 12),
     child: OutlinedButton(
-      onPressed: () => setState(() {
-        _selectMode = true;
-        if (_sessions.length >= 2) {
-          _selectedIds
-            ..add(_sessions.last.id)
-            ..add(_sessions.first.id);
-        }
-      }),
+      onPressed: () => setState(_enterCompare),
       style: OutlinedButton.styleFrom(
         side: const BorderSide(color: MirrorColors.divider, width: 0.5),
         minimumSize: const Size(double.infinity, 40),

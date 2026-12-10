@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/router/app_router.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/animate_widgets.dart';
 import '../../core/widgets/body_viewport.dart';
@@ -208,7 +209,7 @@ class _PredictScreenState extends ConsumerState<PredictScreen> {
               duration: const Duration(milliseconds: 300),
               offsetY: 0,
               child: OutlinedButton(
-                onPressed: () {},
+                onPressed: () => context.push('${MirrorRoute.history}?compare=1'),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(
                       color: MirrorColors.divider, width: 0.5),

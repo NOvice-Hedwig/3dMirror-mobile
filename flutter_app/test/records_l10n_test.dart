@@ -8,12 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mirror_3d/core/l10n/app_localizations.dart';
 import 'package:mirror_3d/core/l10n/error_text.dart';
 import 'package:mirror_3d/core/l10n/session_labels.dart';
+import 'package:mirror_3d/core/router/app_router.dart';
 import 'package:mirror_3d/core/theme/design_tokens.dart';
 import 'package:mirror_3d/core/widgets/body_viewport.dart';
 import 'package:mirror_3d/features/compare/compare_screen.dart';
@@ -291,6 +293,73 @@ void main() {
 
       await pumpScreen(tester, const HistoryScreen(), 'zh');
       expect(find.text('力量  ·  40 min'), findsOneWidget);
+    });
+
+    testWidgets("predict's HISTORY · COMPARE opens history in compare mode with the oldest and "
+        'newest sessions selected (§8.2 #21)', (tester) async {
+      final sessions = [
+        _session('c', '2026-11-17T09:00:00Z', 59.4, null),
+        _session('b', '2026-11-10T09:00:00Z', 60.0, 'strength'),
+        _session('a', '2026-11-03T09:00:00Z', 61.2, null),
+      ];
+      respond = (req) => req.url.path == '/predict' ? jsonResponse(_metrics) : jsonResponse(sessions);
+      final pushed = <Uri>[];
+      final router = GoRouter(routes: [
+        GoRoute(path: '/', builder: (c, s) => const PredictScreen()),
+        GoRoute(path: MirrorRoute.history, builder: (c, s) {
+          pushed.add(s.uri);
+          return HistoryScreen(startInCompare: s.uri.queryParameters['compare'] == '1');
+        }),
+        GoRoute(path: MirrorRoute.compare, builder: (c, s) {
+          pushed.add(s.uri);
+          return const SizedBox();
+        }),
+      ]);
+      addTearDown(router.dispose);
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      await ignoringTestFontOverflow(() async {
+        await tester.pumpWidget(ProviderScope(child: MaterialApp.router(
+          routerConfig: router,
+          locale: const Locale('en'),
+          supportedLocales: const [Locale('zh'), Locale('en')],
+          localizationsDelegates: const [
+            S.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+        )));
+        await tester.pumpAndSettle();
+        final button = find.text('HISTORY  ·  COMPARE');
+        await tester.scrollUntilVisible(button, 200);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      });
+      expect(pushed.single.toString(), '${MirrorRoute.history}?compare=1');
+      expect(find.text('2 selected'), findsOneWidget);
+      await tester.tap(find.text('Compare'));
+      await tester.pumpAndSettle();
+      final compare = pushed.where((u) => u.path == MirrorRoute.compare).single;
+      expect(compare.queryParameters, {'a': 'a', 'b': 'c'});   // oldest, newest
+    });
+
+    testWidgets('history opened normally is not in compare mode', (tester) async {
+      respond = (req) => req.url.path == '/predict'
+          ? jsonResponse(_metrics)
+          : jsonResponse([_session('b', '2026-11-10T09:00:00Z', 60.0, null),
+                          _session('a', '2026-11-03T09:00:00Z', 61.2, null)]);
+      await pumpScreen(tester, const HistoryScreen(), 'en');
+      expect(find.text('COMPARE  ·  SELECT'), findsOneWidget);
+      expect(find.text('2 selected'), findsNothing);
+    });
+
+    testWidgets('history in compare mode with no sessions shows the empty state', (tester) async {
+      respond = (_) => jsonResponse([]);
+      await pumpScreen(tester, const HistoryScreen(startInCompare: true), 'zh');
+      expect(find.text(zh.historyEmpty), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('history compare mode without a prediction (one session)', (tester) async {
