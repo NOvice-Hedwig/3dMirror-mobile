@@ -299,6 +299,17 @@ class SEn extends S {
   String get meSubscriptionSub => 'Manage subscription';
 
   @override
+  String get meProfile => 'PROFILE';
+
+  @override
+  String meProfileValue(String gender, String height) {
+    return '$gender · $height cm';
+  }
+
+  @override
+  String get meProfileSheetTitle => 'Gender and height';
+
+  @override
   String get meLanguage => 'LANGUAGE';
 
   @override

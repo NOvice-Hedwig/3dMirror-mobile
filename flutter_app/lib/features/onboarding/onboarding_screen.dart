@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +6,7 @@ import '../../constants/profile_rules.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/error_text.dart';
 import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/profile_pickers.dart';
 import '../../core/router/app_router.dart';
 import '../../models/user_profile.dart';
 import '../../providers/profile_provider.dart';
@@ -276,37 +276,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       const SizedBox(height: 16),
 
       // Gender toggle
-      Container(
-        height: 44,
-        decoration: BoxDecoration(
-            color: MirrorColors.bg2,
-            borderRadius: BorderRadius.circular(MirrorRadius.md)),
-        padding: const EdgeInsets.all(3),
-        child: Row(
-          children: ['female', 'male'].map((g) {
-            final sel = _gender == g;
-            return Expanded(
-              child: GestureDetector(
-                onTap: () => setState(() => _gender = g),
-                child: AnimatedContainer(
-                  duration: MirrorDuration.fast,
-                  curve: MirrorCurve.snap,
-                  decoration: BoxDecoration(
-                    color: sel ? MirrorColors.surface : Colors.transparent,
-                    borderRadius: BorderRadius.circular(MirrorRadius.sm),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(g == 'female' ? _s.genderFemale : _s.genderMale,
-                      style: MirrorText.body.copyWith(
-                        color: sel ? MirrorColors.text1 : MirrorColors.text3,
-                        fontWeight: sel ? FontWeight.w500 : FontWeight.w300,
-                      )),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      )
+      GenderSwitch(value: _gender, onChanged: (g) => setState(() => _gender = g))
       .animate(delay: 160.ms)
       .fadeIn(duration: 400.ms, curve: MirrorCurve.enter)
       .slideY(begin: 0.05, end: 0, duration: 400.ms, curve: MirrorCurve.enter),
@@ -318,7 +288,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       .animate(delay: 240.ms).fadeIn(duration: 400.ms, curve: MirrorCurve.enter),
 
       _PickRow(label: _s.labelHeight, value: '${_height.toStringAsFixed(0)} cm',
-          onTap: () => _pickDec(_s.onboardingHeightPicker, 130, 220, _height, 0.5,
+          onTap: () => _pickDec(_s.onboardingHeightPicker, kHeightPickerMinCm, kHeightPickerMaxCm,
+              _height, kHeightPickerStep,
               (v) => setState(() => _height = v)))
       .animate(delay: 320.ms).fadeIn(duration: 400.ms, curve: MirrorCurve.enter),
 
@@ -456,46 +427,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _pickInt(String label, int min, int max, int cur,
-      ValueChanged<int> cb) async {
-    int val = cur;
-    await showCupertinoModalPopup(
-      context: context,
-      builder: (_) => _Sheet(
-        label: label,
-        child: CupertinoPicker(
-          itemExtent: 40,
-          scrollController: FixedExtentScrollController(initialItem: cur - min),
-          onSelectedItemChanged: (i) => val = min + i,
-          children: List.generate(max - min + 1, (i) =>
-              Center(child: Text('${min + i}',
-                  style: MirrorText.body.copyWith(color: MirrorColors.text1)))),
-        ),
-        onConfirm: () => cb(val),
-      ),
-    );
-  }
+      ValueChanged<int> cb) =>
+      showIntPicker(context, label: label, min: min, max: max, current: cur, onPicked: cb);
 
   Future<void> _pickDec(String label, double min, double max, double cur,
-      double step, ValueChanged<double> cb) async {
-    double val = cur;
-    final count = ((max - min) / step).round() + 1;
-    final init  = ((cur - min) / step).round().clamp(0, count - 1);
-    await showCupertinoModalPopup(
-      context: context,
-      builder: (_) => _Sheet(
-        label: label,
-        child: CupertinoPicker(
-          itemExtent: 40,
-          scrollController: FixedExtentScrollController(initialItem: init),
-          onSelectedItemChanged: (i) => val = min + i * step,
-          children: List.generate(count, (i) =>
-              Center(child: Text((min + i * step).toStringAsFixed(step < 1 ? 1 : 0),
-                  style: MirrorText.body.copyWith(color: MirrorColors.text1)))),
-        ),
-        onConfirm: () => cb(val),
-      ),
-    );
-  }
+      double step, ValueChanged<double> cb) =>
+      showDecimalPicker(context, label: label, min: min, max: max, step: step, current: cur,
+          onPicked: cb);
 }
 
 // ── Sub-widgets ───────────────────────────────────────────────────────────────
@@ -719,34 +657,5 @@ class _GoalCardState extends State<_GoalCard> {
         if (!widget.isLast) const Divider(color: MirrorColors.divider, thickness: 0.5, height: 0),
       ]),
     ),
-  );
-}
-
-class _Sheet extends StatelessWidget {
-  const _Sheet({required this.label, required this.child, required this.onConfirm});
-  final String label;
-  final Widget child;
-  final VoidCallback onConfirm;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 280,
-    color: MirrorColors.surface,
-    child: Column(children: [
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        CupertinoButton(
-          child: Text(S.of(context).cancelBtn,
-              style: MirrorText.body.copyWith(color: MirrorColors.text3)),
-          onPressed: () => Navigator.pop(context),
-        ),
-        Text(label, style: MirrorText.bodyS.copyWith(color: MirrorColors.text2)),
-        CupertinoButton(
-          child: Text(S.of(context).confirmBtn, style: MirrorText.body.copyWith(
-              color: MirrorColors.text1, fontWeight: FontWeight.w500)),
-          onPressed: () { onConfirm(); Navigator.pop(context); },
-        ),
-      ]),
-      Expanded(child: child),
-    ]),
   );
 }

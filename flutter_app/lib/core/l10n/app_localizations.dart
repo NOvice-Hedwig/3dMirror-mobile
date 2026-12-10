@@ -673,6 +673,24 @@ abstract class S {
   /// **'管理订阅'**
   String get meSubscriptionSub;
 
+  /// No description provided for @meProfile.
+  ///
+  /// In zh, this message translates to:
+  /// **'PROFILE'**
+  String get meProfile;
+
+  /// No description provided for @meProfileValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{gender} · {height} cm'**
+  String meProfileValue(String gender, String height);
+
+  /// No description provided for @meProfileSheetTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'性别和身高'**
+  String get meProfileSheetTitle;
+
   /// No description provided for @meLanguage.
   ///
   /// In zh, this message translates to:

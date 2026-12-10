@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,8 +29,11 @@ class FakeProfileBackend {
       final body = json.decode(r.body) as Map<String, dynamic>;
       patches.add(body);
       if (patchError != null) return patchError!;
-      final name = (body['display_name'] as String?)?.trim();
-      profile = {...profile, ...body, 'display_name': (name?.isEmpty ?? true) ? null : name};
+      profile = {...profile, ...body};
+      if (body.containsKey('display_name')) {
+        final name = (body['display_name'] as String?)?.trim();
+        profile['display_name'] = (name?.isEmpty ?? true) ? null : name;
+      }
     }
     return _json(profile);
   }));
@@ -38,8 +42,10 @@ class FakeProfileBackend {
 http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
     utf8.encode(json.encode(body)), status, headers: {'content-type': 'application/json'});
 
-Map<String, dynamic> profile({String? name, String? phone = '+8613800138001', String? email}) => {
+Map<String, dynamic> profile({String? name, String? phone = '+8613800138001', String? email,
+    String? gender = 'female', double? heightCm = 165}) => {
   'id': 'u1', 'phone': phone, 'email': email, 'display_name': name, 'onboarded': true,
+  'gender': gender, 'height_cm': heightCm,
 };
 
 Future<void> pumpMe(WidgetTester tester, FakeProfileBackend backend, String lang) async {
@@ -159,6 +165,69 @@ void main() {
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
       expect(find.text('Ada'), findsOneWidget);
+    });
+  });
+
+  group('Me profile row (gender and height)', () {
+    testWidgets('shows gender and height, in both languages', (tester) async {
+      await pumpMe(tester, FakeProfileBackend(profile()), 'en');
+      expect(find.text('PROFILE'), findsOneWidget);
+      expect(find.text('Female · 165 cm'), findsOneWidget);
+      await pumpMe(tester, FakeProfileBackend(profile(gender: 'male', heightCm: 172.5)), 'zh');
+      expect(find.text('男 · 172.5 cm'), findsOneWidget);
+    });
+
+    testWidgets('change gender and height, saved with PATCH /users/me', (tester) async {
+      final backend = FakeProfileBackend(profile(name: 'Ada'));
+      await pumpMe(tester, backend, 'en');
+      await tester.tap(find.text('PROFILE'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gender and height'), findsOneWidget);
+      expect(find.text('Height (cm)'), findsOneWidget);
+      await tester.tap(find.text('Male'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(CupertinoPicker), const Offset(0, -80));   // two steps up
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(backend.patches.single, {'gender': 'male', 'height_cm': 166.0});
+      expect(find.text('Male · 166 cm'), findsOneWidget);
+      expect(find.text('Ada'), findsOneWidget);           // the nickname is untouched
+      expect(find.text('Save'), findsNothing);            // sheet closed
+    });
+
+    testWidgets('saving without changes sends the current values; cancel sends nothing',
+        (tester) async {
+      final backend = FakeProfileBackend(profile(heightCm: 241));   // outside the wheel
+      await pumpMe(tester, backend, 'en');
+      await tester.tap(find.text('PROFILE'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(backend.patches, isEmpty);
+      await tester.tap(find.text('PROFILE'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(backend.patches.single, {'gender': 'female', 'height_cm': 241.0});
+    });
+
+    testWidgets('a failed save keeps the sheet open with the reason (Chinese)', (tester) async {
+      final backend = FakeProfileBackend(profile())
+        ..patchError = http.Response('offline', 503);
+      await pumpMe(tester, backend, 'zh');
+      await tester.tap(find.text('PROFILE'));
+      await tester.pumpAndSettle();
+      expect(find.text('性别和身高'), findsOneWidget);
+      await tester.tap(find.text('男'));
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(find.text('保存'), findsOneWidget);
+      expect(find.textContaining('503'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(find.text('女 · 165 cm'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

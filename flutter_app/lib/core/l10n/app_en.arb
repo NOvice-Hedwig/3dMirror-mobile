@@ -103,6 +103,19 @@
   "meChallengeSub": "Monthly goal · 20% off when you reach it",
   "meSubscription": "SUBSCRIPTION",
   "meSubscriptionSub": "Manage subscription",
+  "meProfile": "PROFILE",
+  "meProfileValue": "{gender} · {height} cm",
+  "@meProfileValue": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      },
+      "height": {
+        "type": "String"
+      }
+    }
+  },
+  "meProfileSheetTitle": "Gender and height",
   "meLanguage": "LANGUAGE",
   "meSignOut": "SIGN  ·  OUT",
   "comingSoon": "SOON",

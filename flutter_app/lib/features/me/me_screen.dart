@@ -9,6 +9,7 @@ import '../../core/l10n/error_text.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/animate_widgets.dart';
+import '../../core/widgets/profile_pickers.dart';
 import '../../models/user_profile.dart';
 import '../../providers/locale_provider.dart';
 import '../../providers/profile_provider.dart';
@@ -29,6 +30,13 @@ class _MeScreenState extends ConsumerState<MeScreen> {
     isScrollControlled: true,
     backgroundColor: MirrorColors.bg,
     builder: (_) => _NicknameSheet(initial: profile.displayName ?? ''),
+  );
+
+  Future<void> _editProfile(UserProfile profile) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: MirrorColors.bg,
+    builder: (_) => _ProfileSheet(profile: profile),
   );
 
   // The app root (main.dart) reacts to the session ending: resets per-user state
@@ -139,6 +147,13 @@ class _MeScreenState extends ConsumerState<MeScreen> {
                 offsetY: 10,
                 child: Column(children: [
                   const EditorialDivider(),
+                  _MeRow(
+                    label: s.meProfile,
+                    sub: _profileLabel(s, profile.valueOrNull),
+                    onTap: () {
+                      if (profile case AsyncData(:final value)) _editProfile(value);
+                    },
+                  ),
                   _MeRow(
                     label: s.meChallenge,
                     sub: s.meChallengeSub,
@@ -266,6 +281,105 @@ class _NicknameSheetState extends ConsumerState<_NicknameSheet> {
               hintStyle: MirrorText.body.copyWith(color: MirrorColors.text3),
               helperText: s.meNicknameHelp,
               helperStyle: MirrorText.caption,
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: MirrorText.body.copyWith(color: MirrorColors.gold)),
+          ],
+          const SizedBox(height: 8),
+          // Both buttons in Expanded: the theme's ElevatedButton has an infinite minimum width.
+          Row(children: [
+            Expanded(
+              child: TextButton(
+                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                child: Text(s.cancelBtn, style: MirrorText.body.copyWith(color: MirrorColors.text3)),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton(
+                onPressed: _saving ? null : _save,
+                child: _saving
+                    ? const SizedBox(width: 16, height: 16,
+                        child: CircularProgressIndicator(color: MirrorColors.bg, strokeWidth: 1.5))
+                    : Text(s.btnSave),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+// ── Gender and height ─────────────────────────────────────────────────────────
+
+/// "Female · 165 cm"; empty until the profile has loaded (or if either value is missing).
+String _profileLabel(S s, UserProfile? p) {
+  final gender = p?.gender, height = p?.heightCm;
+  if (gender == null || height == null) return '';
+  return s.meProfileValue(gender == 'male' ? s.genderMale : s.genderFemale, _formatCm(height));
+}
+
+/// 165 → "165", 172.5 → "172.5".
+String _formatCm(double cm) =>
+    cm == cm.roundToDouble() ? cm.toStringAsFixed(0) : cm.toStringAsFixed(1);
+
+/// Edits gender and height (PATCH /users/me). They are read when a session is saved, so a
+/// change applies to new sessions only.
+class _ProfileSheet extends ConsumerStatefulWidget {
+  const _ProfileSheet({required this.profile});
+  final UserProfile profile;
+
+  @override
+  ConsumerState<_ProfileSheet> createState() => _ProfileSheetState();
+}
+
+class _ProfileSheetState extends ConsumerState<_ProfileSheet> {
+  late String _gender = widget.profile.gender ?? 'female';
+  // Unchanged unless the wheel moves, even if the stored height is outside the wheel's range.
+  late double _height = widget.profile.heightCm ?? 165;
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _save() async {
+    final s = S.of(context);
+    setState(() { _saving = true; _error = null; });
+    try {
+      await ref.read(profileApiProvider).update({'gender': _gender, 'height_cm': _height});
+      ref.invalidate(profileProvider);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = e is ProfileException ? serverErrorText(s, e) : s.errorNetwork;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(MirrorSpacing.pagePad, 16, MirrorSpacing.pagePad, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(s.meProfileSheetTitle, style: MirrorText.label, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          GenderSwitch(value: _gender, onChanged: (g) => setState(() => _gender = g)),
+          const SizedBox(height: 16),
+          Text(s.onboardingHeightPicker,
+              style: MirrorText.bodyS.copyWith(color: MirrorColors.text2),
+              textAlign: TextAlign.center),
+          SizedBox(
+            height: 160,
+            child: DecimalWheel(
+              min: kHeightPickerMinCm, max: kHeightPickerMaxCm, step: kHeightPickerStep,
+              initial: _height,
+              onChanged: (v) => _height = v,
             ),
           ),
           if (_error != null) ...[

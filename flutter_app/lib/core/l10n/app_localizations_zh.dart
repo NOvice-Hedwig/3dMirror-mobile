@@ -299,6 +299,17 @@ class SZh extends S {
   String get meSubscriptionSub => '管理订阅';
 
   @override
+  String get meProfile => 'PROFILE';
+
+  @override
+  String meProfileValue(String gender, String height) {
+    return '$gender · $height cm';
+  }
+
+  @override
+  String get meProfileSheetTitle => '性别和身高';
+
+  @override
   String get meLanguage => 'LANGUAGE';
 
   @override

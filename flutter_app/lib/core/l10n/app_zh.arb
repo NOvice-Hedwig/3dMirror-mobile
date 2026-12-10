@@ -103,6 +103,19 @@
   "meChallengeSub": "月目标 · 达成享 8 折",
   "meSubscription": "SUBSCRIPTION",
   "meSubscriptionSub": "管理订阅",
+  "meProfile": "PROFILE",
+  "meProfileValue": "{gender} · {height} cm",
+  "@meProfileValue": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      },
+      "height": {
+        "type": "String"
+      }
+    }
+  },
+  "meProfileSheetTitle": "性别和身高",
   "meLanguage": "LANGUAGE",
   "meSignOut": "SIGN  ·  OUT",
   "comingSoon": "SOON",
