@@ -198,19 +198,12 @@ class PeriodLogEntry {
 class SupplementLogEntry {
   final String  name;
   final String? dosage;
-  final String? reminderTime;   // 'HH:MM'
-  final bool    reminderEnabled;
 
-  const SupplementLogEntry({
-    required this.name, this.dosage,
-    this.reminderTime, this.reminderEnabled = false,
-  });
+  const SupplementLogEntry({required this.name, this.dosage});
 
   Map<String, dynamic> toJson() => {
     'name': name,
-    if (dosage != null)       'dosage': dosage,
-    if (reminderTime != null) 'reminder_time': reminderTime,
-    'reminder_enabled': reminderEnabled,
+    if (dosage != null) 'dosage': dosage,
   };
 }
 

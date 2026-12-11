@@ -6,26 +6,73 @@ import '../../../../core/theme/design_tokens.dart';
 import '../../../../core/widgets/animate_widgets.dart';
 import '../../../../models/log_models.dart';
 import '../../../../models/log_values.dart';
+import '../../../../models/supplement_plan.dart';
 import '../../../../providers/log_provider.dart';
+import '../../../../providers/supplement_provider.dart';
 import '../../../../services/api/log_api.dart';
 import '_sheet_base.dart';
 
+/// Opens the supplement log sheet the way the Home + button does. [initialSupplement] (a
+/// stored value) starts selected: a preset among the chips, a custom name in the name field.
+Future<void> showSupplementLogSheet(BuildContext context, {String? initialSupplement}) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+        child: SupplementLogSheet(initialSupplement: initialSupplement),
+      ),
+    );
+
 class SupplementLogSheet extends ConsumerStatefulWidget {
-  const SupplementLogSheet({super.key});
+  const SupplementLogSheet({super.key, this.initialSupplement});
+
+  /// Opened from one of today's planned supplements: only that one starts selected.
+  /// Without it, all of today's planned supplements not logged yet start selected.
+  final String? initialSupplement;
 
   @override
   ConsumerState<SupplementLogSheet> createState() => _SupplementLogSheetState();
 }
 
 class _SupplementLogSheetState extends ConsumerState<SupplementLogSheet> {
-  final Set<String> _selected = {};   // stored values (SupplementValue)
+  /// Stored values to log: presets (SupplementValue) and planned custom names.
+  final Set<String> _selected = {};
   final _customCtrl  = TextEditingController();
   final _dosageCtrl  = TextEditingController();
-  TimeOfDay? _reminderTime;
-  bool _reminderEnabled = false;
-  bool _isSaving        = false;
+  bool _isSaving     = false;
+  /// Set once the user changes the selection, or it was set from initialSupplement.
+  bool _selectionSet = false;
+  bool _inInitState  = true;
 
   S get _s => S.of(context);
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialSupplement;
+    if (initial != null) {
+      _selectionSet = true;
+      if (SupplementValue.all.contains(initial)) {
+        _selected.add(initial);
+      } else {
+        _customCtrl.text = initial;
+      }
+    }
+    // Today's planned supplements not logged yet start selected, once they have loaded.
+    ref.listenManual(todaySupplementsProvider,
+        (_, next) => _selectNotLogged(next.valueOrNull), fireImmediately: true);
+    _customCtrl.addListener(() => setState(() {}));
+    _inInitState = false;
+  }
+
+  void _selectNotLogged(TodaySupplements? today) {
+    if (today == null || _selectionSet) return;
+    _selectionSet = true;
+    void select() => _selected.addAll([for (final i in today.notLogged) i.supplement]);
+    _inInitState ? select() : setState(select);
+  }
 
   @override
   void dispose() {
@@ -34,22 +81,34 @@ class _SupplementLogSheetState extends ConsumerState<SupplementLogSheet> {
     super.dispose();
   }
 
-  Future<void> _pickReminderTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _reminderTime ?? const TimeOfDay(hour: 8, minute: 0),
-      builder: (ctx, child) => Theme(
-        data: ThemeData.dark().copyWith(
-          colorScheme: const ColorScheme.dark(
-            primary: MirrorColors.text1,
-            surface: MirrorColors.bg2,
-          ),
-        ),
-        child: child!,
-      ),
-    );
-    if (picked != null) setState(() => _reminderTime = picked);
+  /// The preset the custom name field names, in either language ("creatine " → 肌酸).
+  String? get _typedPreset => supplementPresetFor(_customCtrl.text);
+
+  /// What the name field will be logged as: the preset it names, or the cleaned name.
+  String? get _typed {
+    final typed = cleanSupplementName(_customCtrl.text);
+    return typed.isEmpty ? null : (_typedPreset ?? typed);
   }
+
+  static String _key(String name) => cleanSupplementName(name).toLowerCase();
+
+  /// Whether [value] is what the name field holds (a preset's label, or a planned name).
+  bool _typedIs(String value) {
+    final typed = _typed;
+    return typed != null && _key(typed) == _key(value);
+  }
+
+  bool _isSelected(String value) => _selected.contains(value) || _typedIs(value);
+
+  void _toggle(String value) => setState(() {
+    _selectionSet = true;
+    if (_typedIs(value)) {
+      _customCtrl.clear();          // the chip shown selected by the typed name
+      _selected.remove(value);
+    } else if (!_selected.remove(value)) {
+      _selected.add(value);
+    }
+  });
 
   void _showSnack(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -60,37 +119,32 @@ class _SupplementLogSheetState extends ConsumerState<SupplementLogSheet> {
     ));
   }
 
+  /// One entry per supplement. A typed preset name is logged as the preset, with the dosage;
+  /// a typed name that is also selected is logged once, spelled as selected (the plan's).
+  List<SupplementLogEntry> _entries() {
+    final typed  = _typed;
+    final dosage = _dosageCtrl.text.trim();
+    final selectedTyped = _selected.where(_typedIs).firstOrNull;
+    return [
+      for (final name in _selected)
+        if (!_typedIs(name)) SupplementLogEntry(name: name),
+      if (typed != null)
+        SupplementLogEntry(name: selectedTyped ?? typed, dosage: dosage.isEmpty ? null : dosage),
+    ];
+  }
+
   Future<void> _save() async {
-    final customName = _customCtrl.text.trim();
-    if (_selected.isEmpty && customName.isEmpty) {
+    final items = _entries();
+    if (items.isEmpty) {
       _showSnack(_s.supplementErrorEmpty);
       return;
     }
     final s = _s;   // the sheet closes before the snack is shown
     setState(() => _isSaving = true);
-
-    final reminderStr = (_reminderEnabled && _reminderTime != null)
-        ? '${_reminderTime!.hour.toString().padLeft(2,'0')}:'
-          '${_reminderTime!.minute.toString().padLeft(2,'0')}'
-        : null;
-
-    final items = [
-      ..._selected.map((name) => SupplementLogEntry(
-        name: name, reminderTime: reminderStr,
-        reminderEnabled: _reminderEnabled,
-      )),
-      if (customName.isNotEmpty)
-        SupplementLogEntry(
-          name: customName,
-          dosage: _dosageCtrl.text.trim().isEmpty ? null : _dosageCtrl.text.trim(),
-          reminderTime: reminderStr,
-          reminderEnabled: _reminderEnabled,
-        ),
-    ];
-
     try {
       await LogApi.instance.saveSupplements(items);
       ref.invalidate(todayStatsProvider);
+      ref.invalidate(todaySupplementsProvider);
       if (mounted) {
         Navigator.pop(context);
         _showSnack(s.supplementSaved);
@@ -113,9 +167,17 @@ class _SupplementLogSheetState extends ConsumerState<SupplementLogSheet> {
   }
 
   Widget _buildBody() {
+    final notLogged = ref.watch(todaySupplementsProvider).valueOrNull?.notLogged ?? const [];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (notLogged.isNotEmpty) ...[
+          FadeSlideIn(
+            delay: Duration.zero,
+            child: _buildPlannedSection(notLogged),
+          ),
+          const EditorialDivider(topPad: 24, bottomPad: 24),
+        ],
         FadeSlideIn(
           delay: Duration.zero,
           child: _buildPresetsSection(),
@@ -125,14 +187,29 @@ class _SupplementLogSheetState extends ConsumerState<SupplementLogSheet> {
           delay: const Duration(milliseconds: 80),
           child: _buildCustomSection(),
         ),
-        const EditorialDivider(topPad: 24, bottomPad: 24),
-        FadeSlideIn(
-          delay: const Duration(milliseconds: 160),
-          child: _buildReminderSection(),
-        ),
         const SizedBox(height: 24),
       ],
     );
+  }
+
+  /// Today's planned supplements not logged yet.
+  Widget _buildPlannedSection(List<TodaySupplement> notLogged) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(_s.supplementTodayPlanned, style: MirrorText.overline),
+      const SizedBox(height: 12),
+      Wrap(
+        key: const ValueKey('supplement-today-planned'),
+        runSpacing: 8,
+        children: [
+          for (final item in notLogged)
+            MirrorChip(
+              label: supplementLabel(_s, item.supplement),
+              selected: _isSelected(item.supplement),
+              onTap: () => _toggle(item.supplement),
+            ),
+        ],
+      ),
+    ]);
   }
 
   Widget _buildPresetsSection() {
@@ -144,10 +221,8 @@ class _SupplementLogSheetState extends ConsumerState<SupplementLogSheet> {
         runSpacing: 8,
         children: SupplementValue.all.map((v) => MirrorChip(
           label: supplementLabel(_s, v),
-          selected: _selected.contains(v),
-          onTap: () => setState(() {
-            _selected.contains(v) ? _selected.remove(v) : _selected.add(v);
-          }),
+          selected: _isSelected(v),
+          onTap: () => _toggle(v),
         )).toList(),
       ),
     ]);
@@ -159,55 +234,18 @@ class _SupplementLogSheetState extends ConsumerState<SupplementLogSheet> {
       const SizedBox(height: 12),
       Row(children: [
         Expanded(child: TextField(
+          key: const ValueKey('supplement-custom-name'),
           controller: _customCtrl,
           decoration: sheetInputDecoration(_s.supplementNameField, hint: _s.supplementNameHint),
         )),
         const SizedBox(width: 10),
         Expanded(child: TextField(
+          key: const ValueKey('supplement-custom-dosage'),
           controller: _dosageCtrl,
           decoration: sheetInputDecoration(_s.supplementDosageField,
               hint: _s.supplementDosageHint),
         )),
       ]),
-    ]);
-  }
-
-  Widget _buildReminderSection() {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Text(_s.supplementReminderTitle, style: MirrorText.overline),
-        const Spacer(),
-        Switch(
-          value: _reminderEnabled,
-          activeThumbColor: MirrorColors.text1,
-          onChanged: (v) => setState(() => _reminderEnabled = v),
-        ),
-      ]),
-      if (_reminderEnabled) ...[
-        const SizedBox(height: 12),
-        GestureDetector(
-          onTap: _pickReminderTime,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: MirrorColors.bg2,
-              borderRadius: BorderRadius.circular(MirrorRadius.sm),
-              border: Border.all(color: MirrorColors.divider, width: 0.5),
-            ),
-            child: Row(children: [
-              const Icon(Icons.schedule_outlined,
-                  size: 14, color: MirrorColors.text3),
-              const SizedBox(width: 8),
-              Text(
-                _reminderTime != null
-                    ? _reminderTime!.format(context)
-                    : _s.supplementPickTime,
-                style: MirrorText.body,
-              ),
-            ]),
-          ),
-        ),
-      ],
     ]);
   }
 }

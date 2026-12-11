@@ -12,6 +12,7 @@ import '../../models/supplement_plan.dart';
 import '../../providers/supplement_provider.dart';
 import '../../services/api/supplement_api.dart';
 import '../home/widgets/log_sheets/_sheet_base.dart';
+import '../home/widgets/log_sheets/supplement_log_sheet.dart';
 
 /// "My supplements": what the user plans to take, and on which days (Me → MY SUPPLEMENTS).
 class SupplementPlanScreen extends ConsumerWidget {
@@ -29,6 +30,11 @@ class SupplementPlanScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = S.of(context);
     final plan = ref.watch(supplementPlanProvider);
+    // Today's status by plan item id; empty until loaded (or if it fails).
+    final today = {
+      for (final i in ref.watch(todaySupplementsProvider).valueOrNull?.items ?? const [])
+        i.id: i,
+    };
     return Scaffold(
       backgroundColor: MirrorColors.bg,
       body: SafeArea(
@@ -50,7 +56,13 @@ class SupplementPlanScreen extends ConsumerWidget {
                         child: Text(s.supplementPlanEmpty, style: MirrorText.caption),
                       ),
                     for (final item in value)
-                      _PlanRow(item: item, onTap: () => _openItem(context, item)),
+                      _PlanRow(
+                        item: item,
+                        today: today[item.id],
+                        onTap: () => _openItem(context, item),
+                        onLog: () => showSupplementLogSheet(context,
+                            initialSupplement: item.supplement),
+                      ),
                     const SizedBox(height: 16),
                     if (value.length >= kSupplementPlanMax)
                       Text(s.errorSupplementPlanLimit(kSupplementPlanMax),
@@ -127,9 +139,13 @@ class _Masthead extends StatelessWidget {
 }
 
 class _PlanRow extends StatelessWidget {
-  const _PlanRow({required this.item, required this.onTap});
+  const _PlanRow({required this.item, required this.today, required this.onTap,
+      required this.onLog});
   final SupplementPlanItem item;
+  /// Null when the item isn't planned for today.
+  final TodaySupplement? today;
   final VoidCallback onTap;
+  final VoidCallback onLog;
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +164,19 @@ class _PlanRow extends StatelessWidget {
               Text(supplementDaysLabel(context, item.daysOfWeek), style: MirrorText.caption),
             ]),
           ),
+          if (today case final t?)
+            t.done
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: Text(s.supplementLoggedToday, style: MirrorText.caption),
+                  )
+                : TextButton(
+                    key: ValueKey('supplement-log-${item.id}'),
+                    onPressed: onLog,
+                    child: Text(s.supplementLogAction,
+                        style: MirrorText.label.copyWith(color: MirrorColors.gold)),
+                  ),
+          const SizedBox(width: 8),
           const Icon(Icons.edit_outlined, size: 14, color: MirrorColors.text3),
         ]),
       ),
@@ -255,7 +284,9 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
                 for (final v in SupplementValue.all)
                   MirrorChip(
                     label: supplementLabel(s, v),
-                    selected: _preset == v,
+                    // A typed preset label shows its chip selected; it is stored as the preset.
+                    selected: _preset == v
+                        || (_preset == null && supplementPresetFor(_customCtrl.text) == v),
                     onTap: () => setState(() {
                       _preset = _preset == v ? null : v;
                       if (_preset != null) _customCtrl.clear();
@@ -267,9 +298,7 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
                 key: const ValueKey('supplement-plan-custom'),
                 controller: _customCtrl,
                 maxLength: kSupplementNameMax,
-                onChanged: (_) {
-                  if (_preset != null) setState(() => _preset = null);
-                },
+                onChanged: (_) => setState(() => _preset = null),
                 style: MirrorText.body.copyWith(color: MirrorColors.text1),
                 decoration: sheetInputDecoration(s.supplementNameField,
                     hint: s.supplementNameHint),

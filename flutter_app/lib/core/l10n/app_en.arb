@@ -276,12 +276,10 @@
   "supplementSheetTitle": "SUPPLEMENT  ·  LOG",
   "supplementSelectTitle": "SUPPLEMENT  ·  SELECT",
   "supplementCustomTitle": "CUSTOM  ·  ADD",
-  "supplementReminderTitle": "REMINDER  ·  TIME",
   "supplementNameField": "Name",
   "supplementNameHint": "e.g. glutamine",
   "supplementDosageField": "Dosage",
   "supplementDosageHint": "30 g, 2 capsules",
-  "supplementPickTime": "Choose a time",
   "supplementErrorEmpty": "Choose or enter at least one supplement",
   "supplementSaved": "Supplements logged",
   "supplementProteinPowder": "Protein powder",
@@ -568,5 +566,9 @@
       }
     }
   },
-  "errorSupplementPlanNotFound": "This supplement is no longer in your plan"
+  "errorSupplementPlanNotFound": "This supplement is no longer in your plan",
+  "todaySupplementsTitle": "TODAY  ·  SUPPLEMENTS",
+  "supplementTodayPlanned": "TODAY  ·  PLANNED",
+  "supplementLogAction": "LOG",
+  "supplementLoggedToday": "Logged today"
 }

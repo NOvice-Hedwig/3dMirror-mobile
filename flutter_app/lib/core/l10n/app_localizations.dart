@@ -1525,12 +1525,6 @@ abstract class S {
   /// **'CUSTOM  ·  ADD'**
   String get supplementCustomTitle;
 
-  /// No description provided for @supplementReminderTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'REMINDER  ·  TIME'**
-  String get supplementReminderTitle;
-
   /// No description provided for @supplementNameField.
   ///
   /// In zh, this message translates to:
@@ -1554,12 +1548,6 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'30g、2粒'**
   String get supplementDosageHint;
-
-  /// No description provided for @supplementPickTime.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择时间'**
-  String get supplementPickTime;
 
   /// No description provided for @supplementErrorEmpty.
   ///
@@ -2592,6 +2580,30 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'该补剂已不在计划中'**
   String get errorSupplementPlanNotFound;
+
+  /// No description provided for @todaySupplementsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'今日补剂'**
+  String get todaySupplementsTitle;
+
+  /// No description provided for @supplementTodayPlanned.
+  ///
+  /// In zh, this message translates to:
+  /// **'今日计划'**
+  String get supplementTodayPlanned;
+
+  /// No description provided for @supplementLogAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'记录'**
+  String get supplementLogAction;
+
+  /// No description provided for @supplementLoggedToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'今日已记录'**
+  String get supplementLoggedToday;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

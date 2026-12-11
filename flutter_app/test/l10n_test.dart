@@ -52,6 +52,7 @@ const migratedFiles = [
   'lib/features/me/account_mask.dart',
   // supplement plan (2026-12-10)
   'lib/features/supplements/supplement_plan_screen.dart',
+  'lib/features/supplements/today_supplements_prompt.dart',
   'lib/models/supplement_plan.dart',
   'lib/providers/supplement_provider.dart',
   'lib/services/api/supplement_api.dart',

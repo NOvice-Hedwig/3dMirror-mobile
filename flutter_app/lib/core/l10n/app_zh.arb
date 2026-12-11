@@ -276,12 +276,10 @@
   "supplementSheetTitle": "SUPPLEMENT  ·  LOG",
   "supplementSelectTitle": "SUPPLEMENT  ·  SELECT",
   "supplementCustomTitle": "CUSTOM  ·  ADD",
-  "supplementReminderTitle": "REMINDER  ·  TIME",
   "supplementNameField": "名称",
   "supplementNameHint": "如：谷氨酰胺",
   "supplementDosageField": "剂量",
   "supplementDosageHint": "30g、2粒",
-  "supplementPickTime": "选择时间",
   "supplementErrorEmpty": "请至少选择或填写一种补剂",
   "supplementSaved": "补剂已记录",
   "supplementProteinPowder": "蛋白粉",
@@ -575,5 +573,9 @@
       }
     }
   },
-  "errorSupplementPlanNotFound": "该补剂已不在计划中"
+  "errorSupplementPlanNotFound": "该补剂已不在计划中",
+  "todaySupplementsTitle": "今日补剂",
+  "supplementTodayPlanned": "今日计划",
+  "supplementLogAction": "记录",
+  "supplementLoggedToday": "今日已记录"
 }

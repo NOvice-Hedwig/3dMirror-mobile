@@ -18,6 +18,7 @@ import '../../providers/coach_provider.dart';
 import '../../providers/log_provider.dart';
 import '../../providers/session_provider.dart';
 import '../../services/api/api_http.dart';
+import '../supplements/today_supplements_prompt.dart';
 import 'home_design.dart';
 import 'widgets/fab_button.dart';
 import 'widgets/mirror_hud.dart';
@@ -118,6 +119,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               right: 115,
               child: HomeFABButton(),
             ),
+            const TodaySupplementsPrompt(),
 
             // ── Layer 4: load error (data could not be fetched) ──────────────
             if (loadFailed)

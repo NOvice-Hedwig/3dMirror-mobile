@@ -735,9 +735,6 @@ class SEn extends S {
   String get supplementCustomTitle => 'CUSTOM  ·  ADD';
 
   @override
-  String get supplementReminderTitle => 'REMINDER  ·  TIME';
-
-  @override
   String get supplementNameField => 'Name';
 
   @override
@@ -748,9 +745,6 @@ class SEn extends S {
 
   @override
   String get supplementDosageHint => '30 g, 2 capsules';
-
-  @override
-  String get supplementPickTime => 'Choose a time';
 
   @override
   String get supplementErrorEmpty => 'Choose or enter at least one supplement';
@@ -1338,4 +1332,16 @@ class SEn extends S {
   @override
   String get errorSupplementPlanNotFound =>
       'This supplement is no longer in your plan';
+
+  @override
+  String get todaySupplementsTitle => 'TODAY  ·  SUPPLEMENTS';
+
+  @override
+  String get supplementTodayPlanned => 'TODAY  ·  PLANNED';
+
+  @override
+  String get supplementLogAction => 'LOG';
+
+  @override
+  String get supplementLoggedToday => 'Logged today';
 }

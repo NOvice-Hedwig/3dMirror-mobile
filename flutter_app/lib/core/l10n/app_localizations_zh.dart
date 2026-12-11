@@ -733,9 +733,6 @@ class SZh extends S {
   String get supplementCustomTitle => 'CUSTOM  ·  ADD';
 
   @override
-  String get supplementReminderTitle => 'REMINDER  ·  TIME';
-
-  @override
   String get supplementNameField => '名称';
 
   @override
@@ -746,9 +743,6 @@ class SZh extends S {
 
   @override
   String get supplementDosageHint => '30g、2粒';
-
-  @override
-  String get supplementPickTime => '选择时间';
 
   @override
   String get supplementErrorEmpty => '请至少选择或填写一种补剂';
@@ -1300,4 +1294,16 @@ class SZh extends S {
 
   @override
   String get errorSupplementPlanNotFound => '该补剂已不在计划中';
+
+  @override
+  String get todaySupplementsTitle => '今日补剂';
+
+  @override
+  String get supplementTodayPlanned => '今日计划';
+
+  @override
+  String get supplementLogAction => '记录';
+
+  @override
+  String get supplementLoggedToday => '今日已记录';
 }
