@@ -535,5 +535,38 @@
   "errorProfileIncomplete": "Please complete your profile first",
   "errorTermsNotAccepted": "Please accept the Terms of Service and Privacy Policy first",
   "meNicknameHelp": "Leave empty to show the default name",
-  "btnSave": "Save"
+  "btnSave": "Save",
+  "meSupplements": "MY  ·  SUPPLEMENTS",
+  "meSupplementsSub": "Plan what you take, and on which days",
+  "meSupplementsLeft": "{count, plural, =1{1 left to log today} other{{count} left to log today}}",
+  "@meSupplementsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "meSupplementsAllDone": "All logged today",
+  "supplementPlanMasthead": "MY  SUPPLEMENTS",
+  "supplementPlanIntro": "Add what you take and on which days. When you open the app, you'll see which of today's supplements are not logged yet.",
+  "supplementPlanEmpty": "No supplements planned yet",
+  "supplementPlanAdd": "+ Add a supplement",
+  "supplementPlanAddTitle": "Add a supplement",
+  "supplementPlanEditTitle": "Edit supplement",
+  "supplementPlanDays": "Days",
+  "supplementEveryDay": "Every day",
+  "supplementPlanDelete": "Delete",
+  "supplementPlanChooseOne": "Choose or enter a supplement",
+  "supplementPlanChooseDay": "Choose at least one day",
+  "supplementPlanLoadFailed": "Couldn't load. Tap to retry",
+  "errorSupplementPlanDuplicate": "This supplement is already in your plan",
+  "errorSupplementPlanLimit": "You can plan up to {max} supplements",
+  "@errorSupplementPlanLimit": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "errorSupplementPlanNotFound": "This supplement is no longer in your plan"
 }

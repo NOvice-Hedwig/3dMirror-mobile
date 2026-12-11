@@ -1268,4 +1268,74 @@ class SEn extends S {
 
   @override
   String get btnSave => 'Save';
+
+  @override
+  String get meSupplements => 'MY  ·  SUPPLEMENTS';
+
+  @override
+  String get meSupplementsSub => 'Plan what you take, and on which days';
+
+  @override
+  String meSupplementsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count left to log today',
+      one: '1 left to log today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get meSupplementsAllDone => 'All logged today';
+
+  @override
+  String get supplementPlanMasthead => 'MY  SUPPLEMENTS';
+
+  @override
+  String get supplementPlanIntro =>
+      'Add what you take and on which days. When you open the app, you\'ll see which of today\'s supplements are not logged yet.';
+
+  @override
+  String get supplementPlanEmpty => 'No supplements planned yet';
+
+  @override
+  String get supplementPlanAdd => '+ Add a supplement';
+
+  @override
+  String get supplementPlanAddTitle => 'Add a supplement';
+
+  @override
+  String get supplementPlanEditTitle => 'Edit supplement';
+
+  @override
+  String get supplementPlanDays => 'Days';
+
+  @override
+  String get supplementEveryDay => 'Every day';
+
+  @override
+  String get supplementPlanDelete => 'Delete';
+
+  @override
+  String get supplementPlanChooseOne => 'Choose or enter a supplement';
+
+  @override
+  String get supplementPlanChooseDay => 'Choose at least one day';
+
+  @override
+  String get supplementPlanLoadFailed => 'Couldn\'t load. Tap to retry';
+
+  @override
+  String get errorSupplementPlanDuplicate =>
+      'This supplement is already in your plan';
+
+  @override
+  String errorSupplementPlanLimit(int max) {
+    return 'You can plan up to $max supplements';
+  }
+
+  @override
+  String get errorSupplementPlanNotFound =>
+      'This supplement is no longer in your plan';
 }

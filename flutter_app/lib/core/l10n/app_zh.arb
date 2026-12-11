@@ -542,5 +542,38 @@
   "errorProfileIncomplete": "请先完善个人资料",
   "errorTermsNotAccepted": "请先同意服务条款和隐私政策",
   "meNicknameHelp": "留空则显示默认名称",
-  "btnSave": "保存"
+  "btnSave": "保存",
+  "meSupplements": "我的补剂",
+  "meSupplementsSub": "计划每周哪几天吃哪些补剂",
+  "meSupplementsLeft": "今日还有 {count} 种未记录",
+  "@meSupplementsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "meSupplementsAllDone": "今日已全部记录",
+  "supplementPlanMasthead": "我的补剂",
+  "supplementPlanIntro": "添加你常吃的补剂和日子。打开应用时，会显示今天还没记录的补剂。",
+  "supplementPlanEmpty": "还没有计划",
+  "supplementPlanAdd": "+ 添加补剂",
+  "supplementPlanAddTitle": "添加补剂",
+  "supplementPlanEditTitle": "编辑补剂",
+  "supplementPlanDays": "哪几天",
+  "supplementEveryDay": "每天",
+  "supplementPlanDelete": "删除",
+  "supplementPlanChooseOne": "请选择或填写一种补剂",
+  "supplementPlanChooseDay": "请至少选择一天",
+  "supplementPlanLoadFailed": "加载失败，点按重试",
+  "errorSupplementPlanDuplicate": "该补剂已在计划中",
+  "errorSupplementPlanLimit": "最多可计划 {max} 种补剂",
+  "@errorSupplementPlanLimit": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "errorSupplementPlanNotFound": "该补剂已不在计划中"
 }

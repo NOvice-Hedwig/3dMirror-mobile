@@ -2478,6 +2478,120 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'保存'**
   String get btnSave;
+
+  /// No description provided for @meSupplements.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的补剂'**
+  String get meSupplements;
+
+  /// No description provided for @meSupplementsSub.
+  ///
+  /// In zh, this message translates to:
+  /// **'计划每周哪几天吃哪些补剂'**
+  String get meSupplementsSub;
+
+  /// No description provided for @meSupplementsLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'今日还有 {count} 种未记录'**
+  String meSupplementsLeft(int count);
+
+  /// No description provided for @meSupplementsAllDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'今日已全部记录'**
+  String get meSupplementsAllDone;
+
+  /// No description provided for @supplementPlanMasthead.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的补剂'**
+  String get supplementPlanMasthead;
+
+  /// No description provided for @supplementPlanIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加你常吃的补剂和日子。打开应用时，会显示今天还没记录的补剂。'**
+  String get supplementPlanIntro;
+
+  /// No description provided for @supplementPlanEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有计划'**
+  String get supplementPlanEmpty;
+
+  /// No description provided for @supplementPlanAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'+ 添加补剂'**
+  String get supplementPlanAdd;
+
+  /// No description provided for @supplementPlanAddTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加补剂'**
+  String get supplementPlanAddTitle;
+
+  /// No description provided for @supplementPlanEditTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑补剂'**
+  String get supplementPlanEditTitle;
+
+  /// No description provided for @supplementPlanDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'哪几天'**
+  String get supplementPlanDays;
+
+  /// No description provided for @supplementEveryDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'每天'**
+  String get supplementEveryDay;
+
+  /// No description provided for @supplementPlanDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get supplementPlanDelete;
+
+  /// No description provided for @supplementPlanChooseOne.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择或填写一种补剂'**
+  String get supplementPlanChooseOne;
+
+  /// No description provided for @supplementPlanChooseDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'请至少选择一天'**
+  String get supplementPlanChooseDay;
+
+  /// No description provided for @supplementPlanLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载失败，点按重试'**
+  String get supplementPlanLoadFailed;
+
+  /// No description provided for @errorSupplementPlanDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'该补剂已在计划中'**
+  String get errorSupplementPlanDuplicate;
+
+  /// No description provided for @errorSupplementPlanLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'最多可计划 {max} 种补剂'**
+  String errorSupplementPlanLimit(int max);
+
+  /// No description provided for @errorSupplementPlanNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'该补剂已不在计划中'**
+  String get errorSupplementPlanNotFound;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

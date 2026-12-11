@@ -74,3 +74,24 @@ String supplementLabel(S s, String value) => switch (value) {
   SupplementValue.zinc          => s.supplementZinc,
   _                             => value,
 };
+
+/// A typed supplement name, trimmed, with whitespace runs folded to one space (the server
+/// stores plan names this way).
+String cleanSupplementName(String typed) => typed.trim().split(RegExp(r'\s+')).join(' ');
+
+/// The preset whose stored value or label, in either language, is [typed] (trimmed, spaces
+/// folded, case ignored), or null. Typing "creatine " gives 肌酸, so the plan and the logs
+/// store the preset's value instead of a custom name that would never match it.
+String? supplementPresetFor(String typed) {
+  final key = cleanSupplementName(typed).toLowerCase();
+  if (key.isEmpty) return null;
+  for (final v in SupplementValue.all) {
+    if (v.toLowerCase() == key) return v;
+    for (final s in _labelLanguages) {
+      if (supplementLabel(s, v).toLowerCase() == key) return v;
+    }
+  }
+  return null;
+}
+
+final _labelLanguages = [for (final l in S.supportedLocales) lookupS(l)];

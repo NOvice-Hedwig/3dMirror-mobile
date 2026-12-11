@@ -10,9 +10,11 @@ import '../../core/router/app_router.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../core/widgets/animate_widgets.dart';
 import '../../core/widgets/profile_pickers.dart';
+import '../../models/supplement_plan.dart';
 import '../../models/user_profile.dart';
 import '../../providers/locale_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../providers/supplement_provider.dart';
 import '../../services/api/auth_api.dart';
 import '../../services/api/profile_api.dart';
 import 'account_mask.dart';
@@ -153,6 +155,12 @@ class _MeScreenState extends ConsumerState<MeScreen> {
                     onTap: () {
                       if (profile case AsyncData(:final value)) _editProfile(value);
                     },
+                  ),
+                  _MeRow(
+                    key: const ValueKey('me-supplements'),
+                    label: s.meSupplements,
+                    sub: _supplementsLabel(s, ref.watch(todaySupplementsProvider).valueOrNull),
+                    onTap: () => context.push(MirrorRoute.supplements),
                   ),
                   _MeRow(
                     label: s.meChallenge,
@@ -314,6 +322,16 @@ class _NicknameSheetState extends ConsumerState<_NicknameSheet> {
   }
 }
 
+// ── Supplements ───────────────────────────────────────────────────────────────
+
+/// How many of today's planned supplements are left to log; what the row is for while
+/// nothing is planned today, or the checklist hasn't loaded.
+String _supplementsLabel(S s, TodaySupplements? today) {
+  if (today == null || today.items.isEmpty) return s.meSupplementsSub;
+  final left = today.notLogged.length;
+  return left == 0 ? s.meSupplementsAllDone : s.meSupplementsLeft(left);
+}
+
 // ── Gender and height ─────────────────────────────────────────────────────────
 
 /// "Female · 165 cm"; empty until the profile has loaded (or if either value is missing).
@@ -417,6 +435,7 @@ class _ProfileSheetState extends ConsumerState<_ProfileSheet> {
 
 class _MeRow extends StatelessWidget {
   const _MeRow({
+    super.key,
     required this.label,
     required this.sub,
     required this.onTap,

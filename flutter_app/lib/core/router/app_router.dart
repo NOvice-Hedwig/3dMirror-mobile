@@ -16,6 +16,7 @@ import '../../features/coach/exercise_library_screen.dart';
 import '../../features/me/challenge_screen.dart';
 import '../../features/me/me_screen.dart';
 import '../../features/snapshot/snapshot_screen.dart';
+import '../../features/supplements/supplement_plan_screen.dart';
 import '../../services/api/api_http.dart' show kOnboardedUserKey;
 import '../theme/design_tokens.dart';
 import '../widgets/root_shell.dart';
@@ -35,6 +36,7 @@ class MirrorRoute {
   static const String exerciseLibrary = '/exercise-library';
   static const String challenge        = '/challenge';
   static const String snapshots        = '/snapshots';
+  static const String supplements      = '/supplements';
 }
 
 /// Where the router sends [path], or null to stay.
@@ -87,6 +89,10 @@ GoRouter createAppRouter() => GoRouter(
     GoRoute(
       path: MirrorRoute.snapshots,
       pageBuilder: (c, s) => _revealUp(s, const SnapshotScreen()),
+    ),
+    GoRoute(
+      path: MirrorRoute.supplements,
+      pageBuilder: (c, s) => _revealUp(s, const SupplementPlanScreen()),
     ),
     GoRoute(
       path:

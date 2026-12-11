@@ -50,6 +50,11 @@ const migratedFiles = [
   // user profile (2026-12-06)
   'lib/services/api/profile_api.dart',
   'lib/features/me/account_mask.dart',
+  // supplement plan (2026-12-10)
+  'lib/features/supplements/supplement_plan_screen.dart',
+  'lib/models/supplement_plan.dart',
+  'lib/providers/supplement_provider.dart',
+  'lib/services/api/supplement_api.dart',
 ];
 
 Map<String, dynamic> readArb(String lang) =>

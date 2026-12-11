@@ -1239,4 +1239,65 @@ class SZh extends S {
 
   @override
   String get btnSave => '保存';
+
+  @override
+  String get meSupplements => '我的补剂';
+
+  @override
+  String get meSupplementsSub => '计划每周哪几天吃哪些补剂';
+
+  @override
+  String meSupplementsLeft(int count) {
+    return '今日还有 $count 种未记录';
+  }
+
+  @override
+  String get meSupplementsAllDone => '今日已全部记录';
+
+  @override
+  String get supplementPlanMasthead => '我的补剂';
+
+  @override
+  String get supplementPlanIntro => '添加你常吃的补剂和日子。打开应用时，会显示今天还没记录的补剂。';
+
+  @override
+  String get supplementPlanEmpty => '还没有计划';
+
+  @override
+  String get supplementPlanAdd => '+ 添加补剂';
+
+  @override
+  String get supplementPlanAddTitle => '添加补剂';
+
+  @override
+  String get supplementPlanEditTitle => '编辑补剂';
+
+  @override
+  String get supplementPlanDays => '哪几天';
+
+  @override
+  String get supplementEveryDay => '每天';
+
+  @override
+  String get supplementPlanDelete => '删除';
+
+  @override
+  String get supplementPlanChooseOne => '请选择或填写一种补剂';
+
+  @override
+  String get supplementPlanChooseDay => '请至少选择一天';
+
+  @override
+  String get supplementPlanLoadFailed => '加载失败，点按重试';
+
+  @override
+  String get errorSupplementPlanDuplicate => '该补剂已在计划中';
+
+  @override
+  String errorSupplementPlanLimit(int max) {
+    return '最多可计划 $max 种补剂';
+  }
+
+  @override
+  String get errorSupplementPlanNotFound => '该补剂已不在计划中';
 }

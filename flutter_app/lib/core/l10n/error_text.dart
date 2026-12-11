@@ -3,6 +3,7 @@
 // return the same codes, so one mapping covers both.
 
 import '../../constants/profile_rules.dart';
+import '../../models/supplement_plan.dart';
 import 'app_localizations.dart';
 
 abstract final class ErrorCode {
@@ -21,6 +22,9 @@ abstract final class ErrorCode {
   static const birthYearOutOfRange   = 'birth_year_out_of_range';
   static const profileIncomplete     = 'profile_incomplete';
   static const termsNotAccepted      = 'terms_not_accepted';
+  static const supplementPlanDuplicate = 'supplement_plan_duplicate';
+  static const supplementPlanLimit     = 'supplement_plan_limit';
+  static const supplementPlanNotFound  = 'supplement_plan_not_found';
 }
 
 /// Translated text for [code], or null if the app doesn't know it.
@@ -40,6 +44,9 @@ String? errorCodeText(S s, String? code) => switch (code) {
   ErrorCode.birthYearOutOfRange   => s.errorMinAge(kMinAgeYears),
   ErrorCode.profileIncomplete     => s.errorProfileIncomplete,
   ErrorCode.termsNotAccepted      => s.errorTermsNotAccepted,
+  ErrorCode.supplementPlanDuplicate => s.errorSupplementPlanDuplicate,
+  ErrorCode.supplementPlanLimit     => s.errorSupplementPlanLimit(kSupplementPlanMax),
+  ErrorCode.supplementPlanNotFound  => s.errorSupplementPlanNotFound,
   _                               => null,
 };
 

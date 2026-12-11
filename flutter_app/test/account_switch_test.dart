@@ -17,12 +17,14 @@ import 'package:mirror_3d/features/me/me_screen.dart';
 import 'package:mirror_3d/main.dart';
 import 'package:mirror_3d/providers/locale_provider.dart';
 import 'package:mirror_3d/providers/profile_provider.dart';
+import 'package:mirror_3d/providers/supplement_provider.dart';
 import 'package:mirror_3d/services/api/api_http.dart';
 import 'package:mirror_3d/services/api/profile_api.dart';
+import 'package:mirror_3d/services/api/supplement_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// GET /users/me answers for whichever account's token the request carries, and 401
-/// without a known token (the real backend while signed out).
+/// GET /users/me and GET /supplements/today answer for whichever account's token the
+/// request carries, and 401 without a known token (the real backend while signed out).
 final _profiles = {
   't1': {'id': 'u1', 'phone': '+8613800138001', 'display_name': 'Tester One',
          'onboarded': true, 'gender': 'female', 'height_cm': 165.0},
@@ -30,13 +32,27 @@ final _profiles = {
          'onboarded': true, 'gender': 'male', 'height_cm': 172.0},
 };
 
+// Account 01 has two supplements planned today, one logged; account 02 has no plan.
+final _today = {
+  't1': {'date': '2026-12-10', 'items': [
+    {'id': 'a', 'supplement': '肌酸', 'done': false},
+    {'id': 'b', 'supplement': 'Glutamine XL', 'done': true},
+  ]},
+  't2': {'date': '2026-12-10', 'items': []},
+};
+
 final _backend = MockClient((r) async {
   final token = (r.headers['Authorization'] ?? '').replaceFirst('Bearer ', '');
-  final profile = _profiles[token];
-  if (profile == null) return http.Response('{"detail":"Not authenticated"}', 401);
-  return http.Response.bytes(utf8.encode(json.encode(profile)), 200,
+  final body = r.url.path == '/supplements/today' ? _today[token] : _profiles[token];
+  if (body == null) return http.Response('{"detail":"Not authenticated"}', 401);
+  return http.Response.bytes(utf8.encode(json.encode(body)), 200,
       headers: {'content-type': 'application/json'});
 });
+
+final _overrides = [
+  profileApiProvider.overrideWithValue(ProfileApi(ApiHttp.withInner(_backend))),
+  supplementApiProvider.overrideWithValue(SupplementApi(ApiHttp.withInner(_backend))),
+];
 
 const _sessionExpiredEn = 'Your session has expired. Please sign in again';
 
@@ -70,8 +86,8 @@ void main() {
     );
   });
 
-  testWidgets('sign out of account 01 and in to 02: Me and the profile used for new '
-      'sessions are 02\'s', (tester) async {
+  testWidgets('sign out of account 01 and in to 02: Me, the profile used for new '
+      'sessions and today\'s supplements are 02\'s', (tester) async {
     tester.view.physicalSize = const Size(1200, 2600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -80,13 +96,14 @@ void main() {
 
     await tester.pumpWidget(AppSession(
       initialLanguage: AppLanguage.en,
-      overrides: [profileApiProvider.overrideWithValue(ProfileApi(ApiHttp.withInner(_backend)))],
+      overrides: _overrides,
     ));
     await _settle(tester);
     _go(tester, Scaffold, MirrorRoute.me);
     await _settle(tester);
     expect(find.text('Tester One'), findsOneWidget);
     expect(find.text('Female · 165 cm'), findsOneWidget);
+    expect(find.text('1 left to log today'), findsOneWidget);
 
     final signedIn = _containerOf(tester, MeScreen);
 
@@ -103,6 +120,11 @@ void main() {
     expect(find.text('Tester One'), findsNothing);
     expect(find.text('Tester Two'), findsOneWidget);
     expect(find.text('Male · 172 cm'), findsOneWidget);
+    // 02 has no plan: no count left over from 01.
+    expect(find.text('1 left to log today'), findsNothing);
+    expect(find.text('Plan what you take, and on which days'), findsOneWidget);
+    final today = await _containerOf(tester, MeScreen).read(todaySupplementsProvider.future);
+    expect(today.items, isEmpty);
     // The input screen saves a session with this profile's gender and height.
     final profile = await _containerOf(tester, MeScreen).read(profileProvider.future);
     expect((profile.gender, profile.heightCm), ('male', 172.0));
@@ -122,7 +144,7 @@ void main() {
 
     await tester.pumpWidget(AppSession(
       initialLanguage: AppLanguage.en,
-      overrides: [profileApiProvider.overrideWithValue(ProfileApi(ApiHttp.withInner(_backend)))],
+      overrides: _overrides,
     ));
     await _settle(tester);
     _go(tester, Scaffold, MirrorRoute.me);
