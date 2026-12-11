@@ -53,9 +53,7 @@ CREATE TABLE IF NOT EXISTS supplement_logs (
   user_id          uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   logged_at        timestamptz DEFAULT now(),
   name             text NOT NULL,
-  dosage           text,
-  reminder_time    time,
-  reminder_enabled boolean NOT NULL DEFAULT false
+  dosage           text
 );
 CREATE INDEX IF NOT EXISTS idx_supplement_user_date
   ON supplement_logs (user_id, logged_at);

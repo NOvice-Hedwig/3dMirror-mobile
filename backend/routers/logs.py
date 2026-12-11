@@ -58,8 +58,6 @@ class PeriodPayload(BaseModel):
 class SupplementPayload(BaseModel):
     name: str
     dosage: Optional[str] = None
-    reminder_time: Optional[dt.time] = None   # wall-clock 'HH:MM' or 'HH:MM:SS'
-    reminder_enabled: bool = False
 
 
 class MeasurementPayload(BaseModel):
@@ -160,14 +158,12 @@ async def log_supplements(body: list[SupplementPayload], authorization: str = He
     pool = Database.pool()
     logged_at = clock.now_utc()
     rows = [
-        (str(uuid.uuid4()), uid, logged_at, item.name, item.dosage,
-         item.reminder_time, item.reminder_enabled)
+        (str(uuid.uuid4()), uid, logged_at, item.name, item.dosage)
         for item in body
     ]
     await pool.executemany(
-        "INSERT INTO supplement_logs"
-        " (id, user_id, logged_at, name, dosage, reminder_time, reminder_enabled)"
-        " VALUES ($1,$2,$3,$4,$5,$6,$7)",
+        "INSERT INTO supplement_logs (id, user_id, logged_at, name, dosage)"
+        " VALUES ($1,$2,$3,$4,$5)",
         rows,
     )
     return {"count": len(rows)}

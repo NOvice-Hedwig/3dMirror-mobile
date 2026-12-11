@@ -229,13 +229,6 @@ def test_log_supplements_without_reminder(client, auth):
     assert r.json()["count"] == 2
 
 
-def test_log_supplements_with_reminder(client, auth):
-    # SupplementLogSheet sends reminder_time as 'HH:MM'
-    payload = [{"name": "维生素C", "reminder_time": "08:00", "reminder_enabled": True}]
-    r = client.post("/logs/supplements", json=payload, headers=auth)
-    assert r.status_code == 201, _describe(r)
-
-
 def test_update_measurements(client, fresh_auth):
     r = client.put("/logs/measurements", json={"weight_kg": 61.8, "waist_cm": 71.5},
                    headers=fresh_auth)
@@ -258,13 +251,6 @@ def test_log_period_with_explicit_date(client, fresh_auth):
 def test_log_sleep_invalid_date_returns_422(client, auth, bad_date):
     payload = {**_sleep_payload(), "date": bad_date}
     r = client.post("/logs/sleep", json=payload, headers=auth)
-    assert r.status_code == 422, _describe(r)
-
-
-@pytest.mark.parametrize("bad_time", ["25:00", "8am", "08:61", "tomorrow"])
-def test_log_supplements_invalid_time_returns_422(client, auth, bad_time):
-    payload = [{"name": "维生素C", "reminder_time": bad_time, "reminder_enabled": True}]
-    r = client.post("/logs/supplements", json=payload, headers=auth)
     assert r.status_code == 422, _describe(r)
 
 

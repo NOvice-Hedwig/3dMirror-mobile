@@ -135,13 +135,36 @@ CREATE TABLE IF NOT EXISTS supplement_logs (
     user_id          UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     logged_at        TIMESTAMPTZ DEFAULT NOW(),
     name             TEXT        NOT NULL,
-    dosage           TEXT,
-    reminder_time    TIME,
-    reminder_enabled BOOLEAN     NOT NULL DEFAULT FALSE
+    dosage           TEXT
 );
+
+-- The reminder columns were never used (no reminders were scheduled); dropped 2026-12-10.
+ALTER TABLE supplement_logs DROP COLUMN IF EXISTS reminder_time,
+                            DROP COLUMN IF EXISTS reminder_enabled;
 
 CREATE INDEX IF NOT EXISTS idx_supplement_user_date
     ON supplement_logs (user_id, logged_at);
+
+-- ── Supplement plan ("my supplements", 2026-12-10) ───────────────────────────
+-- What the user plans to take, and on which days; the app shows today's items that have
+-- not been logged yet. supplement is the stored value: a preset's Chinese value (e.g. 肌酸)
+-- or a custom name, trimmed with whitespace runs folded to one space by the API.
+-- days_of_week: ISO weekdays, 1 = Monday … 7 = Sunday, sorted and unique (the API sorts them).
+-- An item is done today when supplement_logs has a row with the same name (trimmed, spaces
+-- folded, case ignored) on the user's local date: see routers/supplements.py.
+CREATE TABLE IF NOT EXISTS supplement_plan_items (
+    id           UUID        DEFAULT gen_random_uuid() PRIMARY KEY,
+    user_id      UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    supplement   TEXT        NOT NULL CHECK (char_length(supplement) BETWEEN 1 AND 50),
+    days_of_week SMALLINT[]  NOT NULL DEFAULT '{1,2,3,4,5,6,7}'
+        CHECK (cardinality(days_of_week) BETWEEN 1 AND 7
+               AND days_of_week <@ '{1,2,3,4,5,6,7}'::SMALLINT[]),
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- One item per supplement per user, whatever the case.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_supplement_plan_user_supplement
+    ON supplement_plan_items (user_id, lower(supplement));
 
 CREATE TABLE IF NOT EXISTS body_snapshots (
     id           UUID  DEFAULT gen_random_uuid() PRIMARY KEY,

@@ -14,7 +14,7 @@ import api_errors
 from database import Database
 from routers import sessions, users, photos
 from auth.router import router as auth_router
-from routers import logs, predict, coach, challenge
+from routers import logs, predict, coach, challenge, supplements
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -46,6 +46,7 @@ app.include_router(logs.router,    prefix="/logs",    tags=["logs"])
 app.include_router(predict.router, prefix="/predict", tags=["predict"])
 app.include_router(coach.router,      prefix="/coach",      tags=["coach"])
 app.include_router(challenge.router,  prefix="/challenge",  tags=["challenge"])
+app.include_router(supplements.router, prefix="/supplements", tags=["supplements"])
 
 @app.get("/health")
 async def health():

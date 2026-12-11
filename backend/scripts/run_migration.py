@@ -30,6 +30,7 @@ EXPECTED = [
     "sessions",
     "sleep_logs",
     "supplement_logs",
+    "supplement_plan_items",
     "users",
 ]
 
