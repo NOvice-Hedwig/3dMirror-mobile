@@ -15,7 +15,7 @@
 - **Resolved this week (2026-10-10 → 10-12):** the DB-layer runtime failures (JSON, dates, period date, duplicate-day logs), the incomplete `migration.sql`, the failing 401 test, the tracked `backend/.env`, and timezone handling of log dates. The `JWT_SECRET` was rotated and `backend/.env` is no longer tracked. Details in [§8.1](#81-resolved-this-week).
 - **Login identifiers:** phones are validated per country (mobile numbers only) and stored as E.164; emails are trimmed and lowercased. Sending codes is rate-limited **in memory, so the backend must run as a single instance** until that moves to a shared store. See [§6 "Login identifiers"](#login-identifiers-and-send-limits-since-2026-10-27).
 - **Time rule:** calendar dates are always the user's local date. The app sends its IANA timezone in an `X-Timezone` header, and instants are timezone-aware UTC. See [§6 "Time rule"](#time-rule-since-2026-10-12) before touching anything date-related.
-- **Still open, most important first:** the Unity avatar isn't wired up (photo analysis is now stored and returned, but no avatar code applies it yet), i18n is only partly migrated (login and Me so far), supplement reminders aren't scheduled, and two test problems remain. See [§8.2](#82-open-issues).
+- **Still open, most important first:** the Unity avatar isn't wired up (photo analysis is now stored and returned, but no avatar code applies it yet), i18n is only partly migrated (login and Me so far), and two test problems remain. See [§8.2](#82-open-issues).
 - **i18n:** UI text goes in the ARB files, never in Dart literals. Errors the user sees carry a stable `code` next to `detail`, and the app translates the code. See [§6 "i18n"](#i18n-since-2026-11-15).
 - **Photo analysis** results live in `body_analyses`. Their shape is documented in [§6 "Photo analysis data contract"](#photo-analysis-data-contract-since-2026-11-14), including a note for the avatar owner about the `shoulder_norm` / `shoulder_width_norm` naming.
 
@@ -252,7 +252,7 @@ Riverpod sits beside this rather than mediating it. Home, coach, predict, challe
 ### Screen map
 
 `/auth` → `/onboarding` (terms, then nickname/gender/age/height/weight, then goal; saved to the account) → `/photo-capture` (front/side/back, upload, analysis in the background; uploading or skipping finishes onboarding) → **shell with 3 tabs**: `/` Mirror (home), `/coach`, `/me`.
-From home: FAB log sheets (workout, diet, sleep, health, supplements), `/predict`, `/history` → `/compare?a=&b=`, `/snapshots`, `/photo-capture`. Also `/input` → `/result?id=`, `/me` → `/challenge`, `/coach` → `/exercise-library`.
+From home: FAB log sheets (workout, diet, sleep, health, supplements), `/predict`, `/history` → `/compare?a=&b=`, `/snapshots`, `/photo-capture`. Also `/input` → `/result?id=`, `/me` → `/challenge`, `/me` → `/supplements`, `/coach` → `/exercise-library`.
 
 ### Trace: "record today's body data and see the result"
 
@@ -295,7 +295,8 @@ Returns `SessionOut`. Flutter then does `context.push('/result?id=<id>')`.
 | `diet_logs` | `meal ∈ {早餐,午餐,晚餐,加餐}`, `food_name`, `grams`, `calories`, `protein_g`, `entry_method` | Enum values are Chinese literals |
 | `sleep_logs` | `date`, `bedtime`, `wake_time`, `quality 1–5`, `source`; `UNIQUE(user_id,date)` | Upserted: a repeat log for the same day overwrites it |
 | `period_logs` | `date NOT NULL`, `phase ∈ {start,ongoing,end}`, `symptoms text[]`, `intensity 1–3`; `UNIQUE(user_id,date)` | Upserted. `date` is the user's local date; optional in the API, defaulting to today in `X-Timezone` |
-| `supplement_logs` | `name`, `dosage`, `reminder_time time`, `reminder_enabled` | `reminder_time` is a wall-clock time; nothing schedules it yet (§8.2) |
+| `supplement_logs` | `name`, `dosage`, `logged_at` | `name` is a preset's Chinese value or a custom name as typed. `reminder_time` / `reminder_enabled` were dropped on 2026-12-10 (never used; §8.2 #4) |
+| `supplement_plan_items` | `user_id`, `supplement`, `days_of_week SMALLINT[] DEFAULT {1..7}`, `created_at` | The "my supplements" plan (§6 "Supplement plan"). CHECK: name 1–50 characters, 1–7 ISO weekdays; unique `(user_id, lower(supplement))`; 20 per user (API) |
 | `body_snapshots` | `date`, `measurements JSONB`; `UNIQUE(user_id,date)` | Upsert merges JSON; `date` defaults like period. Nothing reads it |
 
 `DATE` columns hold the **user's local** calendar date. `TIMESTAMPTZ` columns hold UTC instants; `logged_at` and `sessions.created_at` are written by the backend from `clock.now_utc()` (the `DEFAULT NOW()` remains only as a fallback).
@@ -311,11 +312,10 @@ Workout data lives in **two places**: `sessions.activity_data` (Input screen) an
 
 All endpoints except `/health` and `/auth/*/send|verify|apple` need `Authorization: Bearer <jwt>`. Errors use FastAPI's `{"detail": ...}`, and some messages are in Chinese. Errors meant for the user also carry a stable **`code`**, e.g. `{"detail": "邮箱格式不正确", "code": "email_invalid"}`. The app translates the code and falls back to `detail` (codes listed in §6 "i18n").
 
-The app sends **`X-Timezone: <IANA name>`** (e.g. `America/New_York`) on every request. It is **required (422 if missing or unknown)** on every endpoint that decides a calendar date: `/logs/period`, `/logs/measurements`, `/logs/today-stats`, `/challenge/progress`, `/coach/suggestions`, `/predict` and `PATCH /users/me` (the birth-year range uses the local year). Other endpoints ignore it.
+The app sends **`X-Timezone: <IANA name>`** (e.g. `America/New_York`) on every request. It is **required (422 if missing or unknown)** on every endpoint that decides a calendar date: `/logs/period`, `/logs/measurements`, `/logs/today-stats`, `/challenge/progress`, `/coach/suggestions`, `/predict`, `/supplements/today` and `PATCH /users/me` (the birth-year range uses the local year). Other endpoints ignore it.
 
 Formats:
 - Dates are the user's local `YYYY-MM-DD`.
-- Times of day are `HH:MM[:SS]`.
 - Datetimes **must carry an offset** (`Z` or `±HH:MM`); a naive datetime returns 422.
 - Any malformed value returns **422**.
 
@@ -342,7 +342,7 @@ Formats:
 | `POST /logs/diet` | `{meal, food_name, grams?, calories, protein_g?, entry_method}` | 201 `{id}` |
 | `POST /logs/sleep` | `{date, bedtime, wake_time, quality, source}`; `bedtime`/`wake_time` offset-aware | 201 `{id}` created / 200 `{id}` same-day row updated |
 | `POST /logs/period` | `{date?, phase, symptoms[], intensity}` + `X-Timezone` | 201 `{id}` created / 200 `{id}` same-day row updated |
-| `POST /logs/supplements` | `[{name, dosage?, reminder_time?, reminder_enabled}]` | 201 `{count}` |
+| `POST /logs/supplements` | `[{name, dosage?}]` (other fields are ignored, e.g. older builds' `reminder_time`) | 201 `{count}` |
 | `PUT /logs/measurements` | `{date?, weight_kg?, waist_cm?, hip_cm?, chest_cm?, thigh_cm?}` + `X-Timezone` | `{date}` |
 | `GET /logs/today-stats` | `X-Timezone` | `{total_kcal_in, sleep_hours, workout_minutes}` for the user's local today |
 | `GET /predict?weeks=4` | `X-Timezone`; `weeks` 1–26 | `{weeks, predicted_weight_kg, weight_delta_kg, predicted_body_fat_pct?, body_fat_delta_pct?, predicted_waist_cm?, waist_delta_cm?, confidence, data_points, trend_capped}` (`?` = null without enough data for that metric); 400 `predict_not_enough_data` without weight on 2 local days at least 7 days apart in the last 90 days. See §6 "Prediction" |
@@ -351,6 +351,11 @@ Formats:
 | `POST /challenge/goal` | `{goal_type, target_*?, start_date, end_date}` | `{ok}` |
 | `GET /challenge/progress` | — | `{goal, current_*, progress_pct, days_remaining, is_completed, discount_eligible}`; 404 `challenge_not_set` if no goal |
 | `DELETE /challenge/goal` | — | `{ok}` |
+| `GET /supplements/plan` | — | `[{id, supplement, days_of_week, created_at}]` in the order added |
+| `POST /supplements/plan` | `{supplement, days_of_week?}` (default every day) | 201 the item; 409 `supplement_plan_duplicate` / `supplement_plan_limit`; 422 empty or over 50 characters, no day, a day outside 1–7, unknown fields |
+| `PATCH /supplements/plan/{id}` | any of `supplement, days_of_week` | The item; 404 `supplement_plan_not_found` (also another user's id); 409 `supplement_plan_duplicate`; neither field can be cleared |
+| `DELETE /supplements/plan/{id}` | — | 204; 404 `supplement_plan_not_found` |
+| `GET /supplements/today` | `X-Timezone` | `{date, items[{id, supplement, done}]}`: the items planned on the user's local weekday, each `done` if logged on the local date |
 
 Contract drift between client and server (fields the server drops silently): `WorkoutLogEntry.weight_kg`, `DietLogEntry.carbs_g/fat_g`, `AvatarParams.photo_enhanced`, `SessionRecord.photo_ids`, and the `X-User-Id` header.
 
@@ -442,6 +447,7 @@ Environment variables only (§2.2), read at **import time** as module globals in
     - `predict_not_enough_data` (400, `GET /predict` without weight on 2 local days at least 7 days apart in the last 90 days; the app shows its own "not enough data" state)
     - `challenge_not_set` (404, `GET /challenge/progress` with no goal; the app shows the setup view, not the text)
     - `birth_year_out_of_range` (422, `PATCH /users/me`), `profile_incomplete` (400) and `terms_not_accepted` (422, `POST /users/me/onboarding`); since 2026-12-06
+    - `supplement_plan_duplicate`, `supplement_plan_limit` (409) and `supplement_plan_not_found` (404), `/supplements/plan`; since 2026-12-10
     - `sms_send_failed`, `email_send_failed` (500)
     - `user_not_found` (404, `/auth/me` and `/users/me`; not shown by the app)
   - Errors still without a code, none shown to users as text:
@@ -623,6 +629,28 @@ Onboarding and the profile belong to the **account**, not the device (`backend/r
 > - Its shape is `TargetAvatarParams` in `backend/routers/coach.py` (seven `*_norm` floats and `gender`), matching the app's `AvatarParams` without the lighting and photo fields. Changing it is your call; update the model and `test_coach_target_roundtrip_via_users_me` together.
 > - It is saved but never loaded back: `GET /users/me` returns it and nothing reads it (§8.2 "Other logic bugs", "Target avatar").
 
+### Supplement plan and today's supplements (since 2026-12-10)
+
+In-app reminders, not notifications: when the user opens the app, Home shows which of today's planned supplements have not been logged yet (`backend/routers/supplements.py`; app: `features/supplements/`, `services/api/supplement_api.dart`, `providers/supplement_provider.dart`). No notification permission, scheduling or background work.
+
+- **The plan** (`supplement_plan_items`, §5.1): a supplement and the ISO weekdays it is planned on (1 = Monday … 7 = Sunday, default every day). No time of day. At most 20 items per account; names are trimmed with whitespace folded, 1–50 characters, unique per account ignoring case. Managed from Me → MY SUPPLEMENTS (`/supplements`): add, edit, delete, with preset chips or a custom name and Mon–Sun chips (weekday names from `intl`'s `DateFormat.E`).
+- **Done today:** an item is done when `supplement_logs` has a row for the account on its **local date** (`X-Timezone`, §6 "Time rule") whose name matches: trimmed, whitespace folded, case ignored (`supplement_key`, Python `casefold`). Presets are matched by their stored Chinese value.
+- **Typed preset names:** in the plan screen and the log sheet's name field, a name equal to a preset's Chinese or English label (trimmed, case ignored) selects that preset and is stored as its Chinese value (`supplementPresetFor` in `core/l10n/log_value_labels.dart`), e.g. "creatine " → 肌酸. So a custom "Creatine" can't sit beside the preset and never match it. Other names are stored as typed.
+- **Where it shows:**
+  - **Home:** `TodaySupplementsPrompt`, a strip above the + button listing today's items not logged yet. Tapping one opens the log sheet with it selected. Hidden when nothing is left, nothing is planned today, or the list fails to load.
+  - **Log sheet:** a TODAY · PLANNED section with the items not logged yet. Opened from the + button they start selected; opened from one item, only that one is (a custom name goes in the name field, next to the dosage). Logging takes two taps: the item, then Save.
+  - **Plan screen:** LOG on today's items not logged yet, "Logged today" on the rest.
+  - **Me:** the MY SUPPLEMENTS row says how many are left today.
+- **Refresh:** `todaySupplementsProvider` is reloaded after logging a supplement or changing the plan, and when the app returns to the foreground (so "today" is right after midnight). An app left open in the foreground across midnight keeps yesterday's list until one of these happens.
+- **Accounts:** the plan and today's list are providers in the session's container (§6 "App sessions"), so another account never sees them. Nothing is stored on the device.
+- **Text:** the overline labels MY SUPPLEMENTS, TODAY · SUPPLEMENTS and TODAY · PLANNED are translated in Chinese (我的补剂, 今日补剂, 今日计划), unlike the other overlines, which are English in both languages for now (§6 "i18n").
+
+> **Note for the avatar owner: the supplement strip on Home.**
+> - `home_screen.dart` has **two new lines**: `import '../supplements/today_supplements_prompt.dart';` and `const TodaySupplementsPrompt(),` in the Stack, after the + button (Layer 3). Nothing else in your files changed.
+> - **Why on Home:** the point is to show what is left when the app opens, and the app opens on Home. The other places (log sheet, plan screen, Me) only show it once the user goes there.
+> - **The widget positions itself** (`Positioned(left: 24, right: 24, bottom: 232)`, above the load-error banner at 168 and the + button at 88), and returns an empty `Positioned` when hidden, because Home's Stack uses `StackFit.expand`.
+> - **The position was set against the placeholder avatar,** not the real Unity one. Where it finally sits on Home (or whether it moves into the HUD) is **your decision**; changing `TodaySupplementsPrompt.bottom` or the `Positioned` in `features/supplements/today_supplements_prompt.dart` is enough.
+
 ### Big display numbers (since 2026-12-10)
 
 - **The problem (§8.2 #20):** Cormorant Garamond's old-style digits 3, 5, 7 and 9 descend 0.275 em below the baseline (font metrics: ascent 0.924 em, descent 0.287 em). With a `height` below 1, Flutter splits the line box 76/24 around the baseline, so `MirrorText.displayHero` (76 px, `height: 0.9`) leaves 0.213 em and `displayXl` (52 px, `height: 0.95`) 0.225 em below it. The digit tails then reach into the text underneath.
@@ -669,7 +697,7 @@ Onboarding and the profile belong to the **account**, not the device (`backend/r
 | Suite | Location | Status (run 2026-10-12) |
 |---|---|---|
 | Backend unit | `backend/tests/test_auth.py`, 5 tests | **5 pass** with `DEV_MODE=true`. **3 pass, 2 fail** with `DEV_MODE=false` (open, see §8.2) |
-| Backend integration | `backend/tests/integration/test_api_integration.py`, 48 tests | **48 pass** against a live server and a disposable Postgres database (2026-11-16: checks for `predict_not_enough_data`, `challenge_not_set`, and code + params on coach cards) |
+| Backend integration | `backend/tests/integration/test_api_integration.py`, 43 tests | **43 pass** against a live server and a disposable Postgres database (2026-11-16: checks for `predict_not_enough_data`, `challenge_not_set`, and code + params on coach cards). 2026-12-10: the 5 supplement-reminder tests were removed with the reminder fields |
 | Backend timezone rules | `backend/tests/integration/test_timezone_rules.py`, 17 tests | **17 pass** (2026-12-05) in-process with a frozen clock against the same disposable database. The 7 predict tests cover: same local day → 400, local vs UTC day, a 2-day trend, and 422 without `X-Timezone` or with `weeks` out of range. Before the fix (at `a62d365`), the same-day test failed with 200 and 13.1 kg, reproducing §8.2 #18 |
 | Backend predict (unit) | `backend/tests/test_predict.py`, 28 tests | **28 pass** (2026-12-05): local-day grouping, the 7-day/90-day rules, outliers at either end, caps, output ranges, null metrics, a 20-day-old baseline and horizon, confidence, and the §8.2 #18 same-day example (no DB) |
 | Backend login identifiers (unit) | `backend/tests/test_identity.py`, 45 tests | **45 pass**: phone and email rules, legacy forms, SMS routing, rate limiter (no DB) |
@@ -680,6 +708,8 @@ Onboarding and the profile belong to the **account**, not the device (`backend/r
 | Backend coach cards (2026-11-16) | `backend/tests/test_coach_cards.py`, 11 tests | **11 pass**: every card's code and params, the exact Chinese title/body, sort order, JSON shape, and the full set of codes (no DB) |
 | Backend profile rules (unit, 2026-12-06) | `backend/tests/test_profile_rules.py`, 46 tests | **46 pass**: the minimum age, the birth-year range, nickname cleaning, and the `PATCH /users/me` model (only fields sent, unknown fields including `target_avatar_params`, clearing, every range boundary, enums, `locale`) (no DB) |
 | Backend profile and onboarding (integration, 2026-12-06) | `backend/tests/integration/test_user_profile.py`, 37 tests | **37 pass** in-process against the disposable database: `GET`/`PATCH /users/me` (including saving `locale` and rejecting other values without saving), the birth-year range in the local year (frozen at 23:30 on 31 Dec in New York), `POST /users/me/onboarding` (incomplete profile, terms, first timestamps kept, per account), and Apple sign-in filling an empty name for new and existing accounts without overwriting one (Apple's token check replaced) |
+| Backend supplement plan (unit, 2026-12-10) | `backend/tests/test_supplement_plan.py`, 39 tests | **39 pass**: name cleaning and matching (case, spaces, `casefold`, no label mapping), the limits, and the request models (default days, sorting, boundaries, unknown fields, no clearing) (no DB) |
+| Backend supplement plan (integration, 2026-12-10) | `backend/tests/integration/test_supplement_plan_api.py`, 45 tests | **45 pass** in-process against the disposable database: plan CRUD, duplicates ignoring case and spaces, the limit of 20, another user's id (404), 401/422; `/supplements/today` frozen at 23:30 Monday in New York (Tuesday in UTC): the local weekday, a Sunday-night log not counting, name matching; `supplement_logs` without the reminder columns; `migration.sql` on a fresh database and from the old schema, re-run. Mutation checks (UTC date, UTC weekday, exact names, no limit) each fail tests |
 | Flutter | `test/body_analysis_test.dart`, `login_identity_test.dart`, `api_http_test.dart`, `home_provider_error_test.dart`, 41 tests | **41 pass** |
 | Flutter i18n (2026-11-15) | `test/l10n_test.dart` (ARB parity, Chinese-literal check, locale resolution, persistence, runtime switch) and `test/error_text_test.dart` (code → text in both languages, response parsing, fallbacks), 23 tests | **23 pass** |
 | Flutter smoke test (2026-11-15) | `flutter_app/test/widget_test.dart`, 2 tests | **2 pass**: pumps the real app root (`AppSession` since 2026-12-10, before that `MirrorApp` in a `ProviderScope`) and checks a signed-out start shows the login screen, in Chinese and in English. Replaced the counter template, which didn't compile |
@@ -689,9 +719,11 @@ Onboarding and the profile belong to the **account**, not the device (`backend/r
 | Flutter Me profile (2026-12-06) | `test/me_profile_test.dart`, 14 tests | **14 pass**: phone, email and unparseable masking; the header with and without a nickname in both languages; a long nickname on one line; editing and clearing the nickname; a failed save keeping the sheet open; (2026-12-10) the PROFILE row in both languages, changing gender and height, saving unchanged values (including a height outside the wheel), cancelling, and a failed save |
 | Flutter records (2026-11-16) | `test/records_l10n_test.dart`, 22 tests | **22 pass**: workout-type and intensity labels (Chinese unchanged), the predict error code, and the input, history, snapshot and predict screens in English and Chinese with no overflow, including history compare mode without a prediction, the snapshot values sharing one baseline, and the English input title. Since 2026-12-05 it also covers predictions with null body fat and waist (`—`), the `trend_capped` caption in both languages, and the predict-to-avatar mappings on Predict and Compare. The tests with predicted numbers ignore RenderFlex overflows, because the 1-em-per-glyph test font is far wider than the display fonts; that layout is checked on the emulator. Since 2026-12-10: Predict's big numbers keep the font's descent and share a baseline with their units, HISTORY · COMPARE opens history in compare mode with the oldest and newest sessions selected (and history opened normally or empty is unaffected), and the input screen has no gender toggle |
 | Flutter Me and Coach (2026-11-16) | `test/coach_me_l10n_test.dart`, 10 tests | **10 pass**: coach codes match `coach.py`, Chinese card text equals the server's, English text with params, fallbacks, JSON parsing, the coach, exercise library and challenge screens in English, and the goal-slider label column (fits the widest label; 52 in Chinese). Since 2026-12-10: the library's Back link doesn't overlap its centred title, and Challenge's day count keeps the font's descent |
-| Flutter account switch (2026-12-10) | `test/account_switch_test.dart`, 2 tests | **2 pass**: the real app root with a fake `/users/me` per token; signing out of one account and in to another without restarting shows only the new account's profile, and an expired token returns to login with the notice; both get a new provider container (§8.2 #27) |
-| **Backend total** (2026-12-06) | `pytest tests` with the integration environment variables set | **317 pass, 0 fail** |
-| **Flutter total** | `flutter test` | **148 pass, 0 fail** (2026-12-10) |
+| Flutter account switch (2026-12-10) | `test/account_switch_test.dart`, 2 tests | **2 pass**: the real app root with a fake `/users/me` and `/supplements/today` per token; signing out of one account and in to another without restarting shows only the new account's profile and supplement count, and an expired token returns to login with the notice; both get a new provider container (§8.2 #27) |
+| Flutter supplement plan (2026-12-10) | `test/supplement_plan_test.dart`, 22 tests | **22 pass**: the API model, typed preset names in both languages ("creatine " → 肌酸), the error codes' text, the plan screen in English and Chinese (list, add, edit, delete, duplicate, limit, no day) with no overflow at font scale 2.0, and the Me row's count |
+| Flutter today's supplements (2026-12-10) | `test/today_supplements_test.dart`, 22 tests | **22 pass**: the Home prompt (only today's not logged, both languages, hidden and not blocking taps when empty or failed, font scale 2.0), tapping it opens the sheet with that item and saving removes it; the sheet's TODAY · PLANNED section, typed preset names, one entry per name, no reminder controls or fields; the plan screen's LOG |
+| **Backend total** (2026-12-10) | `pytest tests` with the integration environment variables set | **396 pass, 0 fail** |
+| **Flutter total** | `flutter test` | **192 pass, 0 fail** (2026-12-10) |
 | iOS/macOS | `RunnerTests.swift` | Xcode template stubs |
 
 **Run backend unit tests:**
@@ -719,7 +751,7 @@ pytest tests -v                            # runs unit + live-server + frozen-cl
 **Live-server suite** covers:
 - every `/logs/*` endpoint and the session save/read flow
 - JSON round-trips through predict, coach, challenge and `/users/me`
-- 422 for bad dates, times, offset-less datetimes, and missing or unknown `X-Timezone`
+- 422 for bad dates, offset-less datetimes, and missing or unknown `X-Timezone`
 - same-day upserts, the 401-before-422 auth order, and `sessions.created_at` equal to the real UTC time
 
 **Frozen-clock suite** (`test_timezone_rules.py`) runs the app in-process with `clock.now_utc()` pinned. It refuses to run unless the database is `3dmirror_test`. It covers:
@@ -792,9 +824,9 @@ All verified by the integration tests in §7.
    - `limb_proportion_norm` has no consumer.
    - HEIC photos are skipped rather than converted; the app itself only uploads JPEG (#8).
 3. **i18n: avatar-owned screens remain.** Every other screen, the server error codes and the coach cards (code + params) are translated (§6 "i18n"). Left: the strings in the avatar-owned files (home, HUD, result, viewport; listed in §6) and the exercise and food library names (#9).
-4. **Supplement reminders are not implemented.** The supplement sheet lets the user switch a reminder on and pick a time, and the backend stores `reminder_time`/`reminder_enabled`, but **nothing schedules a reminder**. There's no notification package, no Android notification permission, and no server scheduler or push.
-   - **Preferred approach:** schedule on the device (e.g. `flutter_local_notifications`) at the chosen wall-clock time. The phone's own timezone handles it, so **no server-side timezone** (`users.timezone`) is needed. That's only required if reminders are ever sent by server push.
-   - **Data model:** reminders are currently stored per log entry (`supplement_logs`). They should become a **standing reminder per supplement** (e.g. a `supplements` or `supplement_reminders` table: user, supplement, time, enabled), separate from the log of doses taken.
+4. ~~**Supplement reminders are not implemented.**~~ Resolved 2026-12-10 **in the app, without notifications** (§6 "Supplement plan and today's supplements").
+   - **Decision:** no system notifications. Home shows today's planned supplements not logged yet when the app opens; no notification permission, scheduling or background work.
+   - **Data:** a standing plan per supplement (`supplement_plan_items`: supplement and weekdays, no time), separate from the log. The unused `supplement_logs.reminder_time` / `reminder_enabled` and the log sheet's REMINDER · TIME switch and time picker were removed; the columns were dropped from `mirror_db` and `3dmirror_test` (every existing row had no reminder, and row counts were unchanged). A `pg_dump -Fc` of `mirror_db` taken before the change is in `db_backups/mirror_db_2026-12-10_before_supplement_plan.dump`, next to the repository (not in it).
 5. **Two unit tests fail with `DEV_MODE=false`.** `test_phone_send_called` and `test_email_send_called` patch `auth.service.send_*_otp`, but the router imported those names directly, so the patch has no effect. They pass only when `DEV_MODE` skips the real Aliyun and SendGrid calls; otherwise they get a 500.
 6. ~~**Default Flutter widget test.**~~ Resolved 2026-11-15: `widget_test.dart` is now an app smoke test (§7).
 7. **Stored phone values that aren't valid numbers (decision pending).** A read-only count on 2026-10-27 found 9 users in the dev `mirror_db`:
@@ -898,7 +930,7 @@ All verified by the integration tests in §7.
 
 1. Decide the 3D path (flutter_unity_widget vs. a lighter in-Flutter renderer) before investing more in `UnityBridge`.
 2. Avatar owner: apply `latestBodyAnalysisProvider` to the avatar, decide on the `shoulder_norm` key versus `toAvatarOverrides()`, and decide what `limb_proportion_norm` should drive. Optionally convert HEIC uploads server-side.
-3. Build supplement reminders on-device with a per-supplement reminder model (§8.2 #4).
+3. Avatar owner: decide where the supplement strip sits on Home (§6 "Supplement plan").
 4. Add an attempt limit on OTP verify, and move the OTP store and send limits to a shared store before running more than one backend instance.
 5. Fix the two `DEV_MODE`-dependent unit tests by patching `auth.router.send_*_otp`; add a CI workflow that runs unit tests plus the integration suite against a Postgres service container.
 6. Move the remaining routers to `Depends(current_user)`; centralise `API_BASE_URL` and the HTTP client in Flutter.
