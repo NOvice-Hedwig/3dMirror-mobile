@@ -9,8 +9,13 @@ import '../services/api/supplement_api.dart';
 final supplementApiProvider = Provider<SupplementApi>((ref) => SupplementApi(ApiHttp.instance));
 
 /// The signed-in account's plan. Invalidate after changing it (with todaySupplementsProvider).
-final supplementPlanProvider = FutureProvider<List<SupplementPlanItem>>(
-    (ref) => ref.watch(supplementApiProvider).fetchPlan());
+/// Reloads by itself when the app returns to the foreground, so a change made on another
+/// device shows up.
+final supplementPlanProvider = FutureProvider<List<SupplementPlanItem>>((ref) {
+  final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(lifecycle.dispose);
+  return ref.watch(supplementApiProvider).fetchPlan();
+});
 
 /// Today's planned supplements and which are logged. Invalidate after logging a supplement
 /// or changing the plan. Reloads by itself when the app returns to the foreground, so "today"

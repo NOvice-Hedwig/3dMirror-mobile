@@ -541,7 +541,7 @@
   "errorTermsNotAccepted": "请先同意服务条款和隐私政策",
   "meNicknameHelp": "留空则显示默认名称",
   "btnSave": "保存",
-  "meSupplements": "我的补剂",
+  "meSupplements": "MY  ·  SUPPLEMENTS",
   "meSupplementsSub": "计划每周哪几天吃哪些补剂",
   "meSupplementsLeft": "今日还有 {count} 种未记录",
   "@meSupplementsLeft": {
@@ -552,7 +552,7 @@
     }
   },
   "meSupplementsAllDone": "今日已全部记录",
-  "supplementPlanMasthead": "我的补剂",
+  "supplementPlanMasthead": "MY  SUPPLEMENTS",
   "supplementPlanIntro": "添加你常吃的补剂和日子。打开应用时，会显示今天还没记录的补剂。",
   "supplementPlanEmpty": "还没有计划",
   "supplementPlanAdd": "+ 添加补剂",
@@ -574,8 +574,8 @@
     }
   },
   "errorSupplementPlanNotFound": "该补剂已不在计划中",
-  "todaySupplementsTitle": "今日补剂",
-  "supplementTodayPlanned": "今日计划",
+  "todaySupplementsTitle": "TODAY  ·  SUPPLEMENTS",
+  "supplementTodayPlanned": "TODAY  ·  PLANNED",
   "supplementLogAction": "记录",
   "supplementLoggedToday": "今日已记录"
 }

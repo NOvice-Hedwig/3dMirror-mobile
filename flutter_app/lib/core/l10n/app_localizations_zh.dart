@@ -1235,7 +1235,7 @@ class SZh extends S {
   String get btnSave => '保存';
 
   @override
-  String get meSupplements => '我的补剂';
+  String get meSupplements => 'MY  ·  SUPPLEMENTS';
 
   @override
   String get meSupplementsSub => '计划每周哪几天吃哪些补剂';
@@ -1249,7 +1249,7 @@ class SZh extends S {
   String get meSupplementsAllDone => '今日已全部记录';
 
   @override
-  String get supplementPlanMasthead => '我的补剂';
+  String get supplementPlanMasthead => 'MY  SUPPLEMENTS';
 
   @override
   String get supplementPlanIntro => '添加你常吃的补剂和日子。打开应用时，会显示今天还没记录的补剂。';
@@ -1296,10 +1296,10 @@ class SZh extends S {
   String get errorSupplementPlanNotFound => '该补剂已不在计划中';
 
   @override
-  String get todaySupplementsTitle => '今日补剂';
+  String get todaySupplementsTitle => 'TODAY  ·  SUPPLEMENTS';
 
   @override
-  String get supplementTodayPlanned => '今日计划';
+  String get supplementTodayPlanned => 'TODAY  ·  PLANNED';
 
   @override
   String get supplementLogAction => '记录';

@@ -218,11 +218,27 @@ void main() {
     testWidgets('in Chinese', (tester) async {
       await pumpPlan(tester, FakeSupplementBackend([
         item('a', '肌酸'), item('b', 'Glutamine XL', [6, 7])]), 'zh');
-      expect(find.text('我的补剂'), findsOneWidget);
+      expect(find.text('MY  SUPPLEMENTS'), findsOneWidget);   // overlines stay English
       expect(find.text('肌酸'), findsOneWidget);
       expect(find.text('每天'), findsOneWidget);
       expect(find.text('周六 · 周日'), findsOneWidget);
       expect(find.text('+ 添加补剂'), findsOneWidget);
+    });
+
+    testWidgets('reloads when the app returns to the foreground', (tester) async {
+      final backend = FakeSupplementBackend([item('a', '肌酸')]);
+      await pumpPlan(tester, backend, 'en');
+      expect(find.text('Glutamine XL'), findsNothing);
+
+      backend.plan.add(item('b', 'Glutamine XL'));    // changed on another device
+      for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden,
+                           AppLifecycleState.paused, AppLifecycleState.hidden,
+                           AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Glutamine XL'), findsOneWidget);
+      expect(find.text('Creatine'), findsOneWidget);
     });
 
     testWidgets('empty plan', (tester) async {
@@ -373,7 +389,7 @@ void main() {
       expect(find.text('MY  ·  SUPPLEMENTS'), findsOneWidget);
       expect(find.text('2 left to log today'), findsOneWidget);
       await pumpMe(tester, backend..logged = {'肌酸'}, 'zh');
-      expect(find.text('我的补剂'), findsOneWidget);
+      expect(find.text('MY  ·  SUPPLEMENTS'), findsOneWidget);
       expect(find.text('今日还有 1 种未记录'), findsOneWidget);
     });
 

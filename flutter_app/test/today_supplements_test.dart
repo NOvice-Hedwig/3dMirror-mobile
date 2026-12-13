@@ -166,7 +166,7 @@ void main() {
     testWidgets('in Chinese', (tester) async {
       server = FakeServer(['肌酸', 'Glutamine XL']);
       await pumpHome(tester, 'zh');
-      expect(find.text('今日补剂'), findsOneWidget);
+      expect(find.text('TODAY  ·  SUPPLEMENTS'), findsOneWidget);   // overlines stay English
       expect(find.text('肌酸'), findsOneWidget);
       expect(find.text('Glutamine XL'), findsOneWidget);
     });
@@ -271,7 +271,7 @@ void main() {
     testWidgets('in Chinese', (tester) async {
       server = FakeServer(['肌酸']);
       await openSheet(tester, 'zh');
-      expect(find.text('今日计划'), findsOneWidget);
+      expect(find.text('TODAY  ·  PLANNED'), findsOneWidget);   // overlines stay English
     });
 
     testWidgets('no plan, or it failed to load: no TODAY · PLANNED, nothing selected',

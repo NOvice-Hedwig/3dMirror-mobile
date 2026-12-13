@@ -2470,7 +2470,7 @@ abstract class S {
   /// No description provided for @meSupplements.
   ///
   /// In zh, this message translates to:
-  /// **'我的补剂'**
+  /// **'MY  ·  SUPPLEMENTS'**
   String get meSupplements;
 
   /// No description provided for @meSupplementsSub.
@@ -2494,7 +2494,7 @@ abstract class S {
   /// No description provided for @supplementPlanMasthead.
   ///
   /// In zh, this message translates to:
-  /// **'我的补剂'**
+  /// **'MY  SUPPLEMENTS'**
   String get supplementPlanMasthead;
 
   /// No description provided for @supplementPlanIntro.
@@ -2584,13 +2584,13 @@ abstract class S {
   /// No description provided for @todaySupplementsTitle.
   ///
   /// In zh, this message translates to:
-  /// **'今日补剂'**
+  /// **'TODAY  ·  SUPPLEMENTS'**
   String get todaySupplementsTitle;
 
   /// No description provided for @supplementTodayPlanned.
   ///
   /// In zh, this message translates to:
-  /// **'今日计划'**
+  /// **'TODAY  ·  PLANNED'**
   String get supplementTodayPlanned;
 
   /// No description provided for @supplementLogAction.
