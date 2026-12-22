@@ -129,6 +129,42 @@ void main() {
     });
   });
 
+  group('typed workout names under "Other"', () {
+    test('a preset sub-type in either language, any case and spacing, gives it and its type',
+        () {
+      expect(workoutSubTypeFor('table tennis'),
+          (type: WorkoutLogType.ball, subType: WorkoutSubType.tableTennis));
+      expect(workoutSubTypeFor('  Table   Tennis '),
+          (type: WorkoutLogType.ball, subType: WorkoutSubType.tableTennis));
+      expect(workoutSubTypeFor('乒乓球'),
+          (type: WorkoutLogType.ball, subType: WorkoutSubType.tableTennis));
+      expect(workoutSubTypeFor('tennis'),
+          (type: WorkoutLogType.ball, subType: WorkoutSubType.tennis));
+      expect(workoutSubTypeFor('hiit'),
+          (type: WorkoutLogType.cardio, subType: WorkoutSubType.hiit));
+      expect(workoutSubTypeFor('Mat Pilates'),
+          (type: WorkoutLogType.pilates, subType: WorkoutSubType.matPilates));
+    });
+
+    test('every preset sub-type is found by its value and both labels', () {
+      for (final MapEntry(key: type, value: subTypes) in WorkoutSubType.byType.entries) {
+        for (final v in subTypes.where((v) => v != WorkoutSubType.other)) {
+          final want = (type: type, subType: v);
+          expect(workoutSubTypeFor(v), want);
+          expect(workoutSubTypeFor(workoutSubTypeLabel(zh, v)), want);
+          expect(workoutSubTypeFor(workoutSubTypeLabel(en, v).toUpperCase()), want);
+        }
+      }
+    });
+
+    test('"Other", types and anything else match nothing', () {
+      for (final typed in ['other', 'Other', '其他', 'Cardio', '有氧', 'Ball sports',
+                           'yoga', 'tennis elbow', 'pilates', '', '   ']) {
+        expect(workoutSubTypeFor(typed), isNull, reason: typed);
+      }
+    });
+  });
+
   group('log sheets in English send the stored Chinese values', () {
     setUpAll(() {
       GoogleFonts.config.allowRuntimeFetching = false;

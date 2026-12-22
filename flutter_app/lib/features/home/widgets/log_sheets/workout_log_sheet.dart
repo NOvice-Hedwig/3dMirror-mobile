@@ -246,7 +246,26 @@ class _WorkoutLogSheetState extends ConsumerState<WorkoutLogSheet> {
         Text(_s.workoutOtherNameTitle, style: MirrorText.overline),
         const SizedBox(height: 10),
         TextField(controller: _customCtrl,
-            decoration: sheetInputDecoration(_s.workoutOtherNameField)),
+            decoration: sheetInputDecoration(_s.workoutOtherNameField),
+            onChanged: (_) => setState(() {})),
+        if (workoutSubTypeFor(_customCtrl.text) case final match?)
+          GestureDetector(
+            key: const ValueKey('workout-other-suggestion'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              _switchType(match.type);
+              setState(() => _subType = match.subType);
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 4),
+              child: Text(
+                _s.workoutSwitchSuggestion(
+                    workoutTypeLabel(_s, match.type), workoutSubTypeLabel(_s, match.subType)),
+                style: MirrorText.bodyS.copyWith(
+                    color: MirrorColors.text1, decoration: TextDecoration.underline),
+              ),
+            ),
+          ),
       ]);
     }
     // strength

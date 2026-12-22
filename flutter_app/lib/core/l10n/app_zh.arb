@@ -187,6 +187,17 @@
   "workoutErrorMinDuration": "时长至少 5 分钟",
   "workoutSaved": "运动已记录",
   "workoutOtherNameField": "运动名称",
+  "workoutSwitchSuggestion": "改为 {type} · {subType}？",
+  "@workoutSwitchSuggestion": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "subType": {
+        "type": "String"
+      }
+    }
+  },
   "workoutExerciseSearch": "搜索动作",
   "unitMinutes": "分钟",
   "workoutWithWeight": "附加负重",

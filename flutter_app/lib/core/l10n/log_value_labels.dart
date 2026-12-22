@@ -94,4 +94,22 @@ String? supplementPresetFor(String typed) {
   return null;
 }
 
+/// The preset sub-type, with its type, whose stored value or label in either language is
+/// [typed] (trimmed, spaces folded, case ignored), or null. "Other" never matches. The
+/// workout sheet offers it under "Other" as a suggestion; nothing changes unless it is tapped.
+({String type, String subType})? workoutSubTypeFor(String typed) {
+  final key = cleanSupplementName(typed).toLowerCase();
+  if (key.isEmpty) return null;
+  for (final MapEntry(key: type, value: subTypes) in WorkoutSubType.byType.entries) {
+    for (final v in subTypes) {
+      if (v == WorkoutSubType.other) continue;
+      if (v.toLowerCase() == key ||
+          _labelLanguages.any((s) => workoutSubTypeLabel(s, v).toLowerCase() == key)) {
+        return (type: type, subType: v);
+      }
+    }
+  }
+  return null;
+}
+
 final _labelLanguages = [for (final l in S.supportedLocales) lookupS(l)];

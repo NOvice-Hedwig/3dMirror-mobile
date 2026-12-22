@@ -1,6 +1,7 @@
 // Batch 6 (§8.2 #9) on screen: the exercise library, the workout sheet's exercise picker
 // and the diet sheet's food search show names in the app language and send the same
-// stored values as before.
+// stored values as before. Also the workout sheet's suggestion under "Other" when the
+// typed name is a preset sub-type.
 
 import 'dart:convert';
 
@@ -43,9 +44,11 @@ Widget _app(Widget home, String lang, double textScale) => ProviderScope(
   ),
 );
 
-void _pixel8(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 2400);
-  tester.view.devicePixelRatio = 2.625;   // the Pixel 8 emulator: 411 x 914 logical
+void _pixel8(WidgetTester tester, {bool wide = false}) {
+  // The Pixel 8 emulator: 411 x 914 logical. [wide]: the 1200 x 3000 window of
+  // log_values_test, for English workout types beyond the overflowing chip row.
+  tester.view.physicalSize = wide ? const Size(1200, 3000) : const Size(1080, 2400);
+  tester.view.devicePixelRatio = wide ? 1.0 : 2.625;
   addTearDown(tester.view.reset);
 }
 
@@ -57,8 +60,8 @@ Future<void> pumpLibrary(WidgetTester tester, String lang, {double textScale = 1
 }
 
 Future<void> openSheet(WidgetTester tester, Widget sheet, String lang,
-    {double textScale = 1}) async {
-  _pixel8(tester);
+    {double textScale = 1, bool wide = false}) async {
+  _pixel8(tester, wide: wide);
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(_app(Scaffold(body: Builder(builder: (context) => TextButton(
     onPressed: () => showModalBottomSheet<void>(
@@ -101,8 +104,8 @@ Future<List<String>> layoutErrors(Future<void> Function() body) async {
 /// the log sheets' chip rows already overflow (found 2026-12-22, not fixed here). Tests
 /// then check only the errors after the sheet is open.
 Future<void> openQuiet(WidgetTester tester, Widget sheet, String lang,
-        {double textScale = 1}) =>
-    layoutErrors(() => openSheet(tester, sheet, lang, textScale: textScale));
+        {double textScale = 1, bool wide = false}) =>
+    layoutErrors(() => openSheet(tester, sheet, lang, textScale: textScale, wide: wide));
 
 /// Enters [text] into the TextField labelled [label], scrolling it into view first.
 Future<void> enter(WidgetTester tester, String label, String text) async {
@@ -329,6 +332,78 @@ void main() {
           expect(name, findsOneWidget, reason: lang);
           await tester.tap(name);
           await tester.pumpAndSettle();
+        });
+        expect(errors, isEmpty, reason: lang);
+      }
+    });
+  });
+
+  group('workout sheet: suggestion under "Other"', () {
+    const suggestion = ValueKey('workout-other-suggestion');
+
+    // In English on a phone-width screen the type chip row overflows and "Other" is off
+    // the screen (found 2026-12-22, not fixed here), so English uses the wide window.
+    Future<void> typeOther(WidgetTester tester, String lang, String typed) async {
+      await openQuiet(tester, const WorkoutLogSheet(), lang, wide: lang == 'en');
+      // The type chip comes first; the cardio sub-types also have an "Other" chip.
+      await tester.tap(find.text(lang == 'en' ? 'Other' : '其他').first);
+      await tester.pumpAndSettle();
+      await enter(tester, lang == 'en' ? 'Activity name' : '运动名称', typed);
+    }
+
+    testWidgets('a matching name shows the suggestion; not tapped, it saves as typed',
+        (tester) async {
+      await typeOther(tester, 'en', 'table tennis');
+      expect(find.text('Switch to Ball sports · Table tennis?'), findsOneWidget);
+      final body = await saveAndCapture(tester, '/logs/workout');
+      expect(body['type'], '其他');
+      expect(body['sub_type'], 'table tennis');
+    });
+
+    testWidgets('tapping it switches to the type and sub-type', (tester) async {
+      await typeOther(tester, 'en', 'Table Tennis ');
+      await tester.ensureVisible(find.byKey(suggestion));
+      await tester.tap(find.byKey(suggestion));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Activity name'), findsNothing);
+      expect(find.text('Basketball'), findsOneWidget);    // the ball sports chips
+      final body = await saveAndCapture(tester, '/logs/workout');
+      expect(body['type'], '球类');
+      expect(body['sub_type'], '乒乓球');
+    });
+
+    testWidgets('in Chinese, for a name in either language', (tester) async {
+      await typeOther(tester, 'zh', '乒乓球');
+      expect(find.text('改为 球类 · 乒乓球？'), findsOneWidget);
+      await enter(tester, '运动名称', 'hiit');
+      expect(find.text('改为 有氧 · HIIT？'), findsOneWidget);
+      await tester.tap(find.byKey(suggestion));
+      await tester.pumpAndSettle();
+      final body = await saveAndCapture(tester, '/logs/workout');
+      expect(body['type'], '有氧');
+      expect(body['sub_type'], 'HIIT');
+    });
+
+    testWidgets('no suggestion for other names', (tester) async {
+      await typeOther(tester, 'en', 'yoga');
+      for (final typed in ['yoga', 'other', '其他', 'tennis elbow', '']) {
+        await enter(tester, 'Activity name', typed);
+        expect(find.byKey(suggestion), findsNothing, reason: typed);
+      }
+    });
+
+    testWidgets('no overflow at font scale 2.0', (tester) async {
+      for (final lang in ['en', 'zh']) {
+        await openQuiet(tester, const WorkoutLogSheet(), lang, textScale: 2,
+            wide: lang == 'en');
+        final errors = await layoutErrors(() async {
+          final other = find.text(lang == 'en' ? 'Other' : '其他').first;
+          await tester.ensureVisible(other);
+          await tester.pumpAndSettle();
+          await tester.tap(other);
+          await tester.pumpAndSettle();
+          await enter(tester, lang == 'en' ? 'Activity name' : '运动名称', 'reformer pilates');
+          expect(find.byKey(suggestion), findsOneWidget, reason: lang);
         });
         expect(errors, isEmpty, reason: lang);
       }

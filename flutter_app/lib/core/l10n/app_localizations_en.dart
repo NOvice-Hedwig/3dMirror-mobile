@@ -468,6 +468,11 @@ class SEn extends S {
   String get workoutOtherNameField => 'Activity name';
 
   @override
+  String workoutSwitchSuggestion(String type, String subType) {
+    return 'Switch to $type · $subType?';
+  }
+
+  @override
   String get workoutExerciseSearch => 'Search exercises';
 
   @override

@@ -991,6 +991,12 @@ abstract class S {
   /// **'运动名称'**
   String get workoutOtherNameField;
 
+  /// No description provided for @workoutSwitchSuggestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'改为 {type} · {subType}？'**
+  String workoutSwitchSuggestion(String type, String subType);
+
   /// No description provided for @workoutExerciseSearch.
   ///
   /// In zh, this message translates to:

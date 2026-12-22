@@ -466,6 +466,11 @@ class SZh extends S {
   String get workoutOtherNameField => '运动名称';
 
   @override
+  String workoutSwitchSuggestion(String type, String subType) {
+    return '改为 $type · $subType？';
+  }
+
+  @override
   String get workoutExerciseSearch => '搜索动作';
 
   @override

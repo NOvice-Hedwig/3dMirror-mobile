@@ -187,6 +187,7 @@
   "workoutErrorMinDuration": "Duration must be at least 5 minutes",
   "workoutSaved": "Workout logged",
   "workoutOtherNameField": "Activity name",
+  "workoutSwitchSuggestion": "Switch to {type} · {subType}?",
   "workoutExerciseSearch": "Search exercises",
   "unitMinutes": "min",
   "workoutWithWeight": "Added weight",
