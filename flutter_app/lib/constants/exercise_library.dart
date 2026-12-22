@@ -82,20 +82,7 @@ const List<ExerciseItem> kExerciseLibrary = [
   ExerciseItem(name: '腹轮',     group: '核心', equipment: '器械'),
 ];
 
-/// Returns all exercises for the given body group, case-sensitive.
+/// All exercises for the given muscle group (a MuscleGroupValue), in library order.
+/// Search and display labels are in core/l10n/library_labels.dart.
 List<ExerciseItem> exercisesByGroup(String group) =>
     kExerciseLibrary.where((e) => e.group == group).toList();
-
-/// Fuzzy search by name or equipment. Optional [muscleGroup] pre-filters by group.
-List<ExerciseItem> searchExercises(String query, {String? muscleGroup}) {
-  final list = muscleGroup != null
-      ? kExerciseLibrary.where((e) => e.group == muscleGroup).toList()
-      : kExerciseLibrary;
-  final q = query.trim().toLowerCase();
-  if (q.isEmpty) return list;
-  return list
-      .where((e) =>
-          e.name.toLowerCase().contains(q) ||
-          e.equipment.toLowerCase().contains(q))
-      .toList();
-}

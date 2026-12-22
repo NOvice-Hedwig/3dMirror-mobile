@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../constants/food_library.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/l10n/library_labels.dart';
 import '../../../../core/l10n/log_value_labels.dart';
 import '../../../../models/log_values.dart';
 import '../../../../providers/log_provider.dart';

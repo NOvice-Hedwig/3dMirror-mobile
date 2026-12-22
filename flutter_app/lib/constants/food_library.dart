@@ -14,6 +14,8 @@ class FoodItem {
   double proteinFor(double g) => per100gProtein * g / 100;
 }
 
+/// The Chinese names are the stored values; search and display labels are in
+/// core/l10n/library_labels.dart.
 const List<FoodItem> kFoodLibrary = [
   // ── 肉蛋类 ───────────────────────────────────────────────────────────────────
   FoodItem(name: '鸡胸肉',   per100gKcal: 165, per100gProtein: 31,   per100gCarbs: 0,    per100gFat: 3.6),
@@ -81,10 +83,3 @@ const List<FoodItem> kFoodLibrary = [
   FoodItem(name: '黑巧克力(70%)', per100gKcal: 598, per100gProtein: 7.8,  per100gCarbs: 46.0, per100gFat: 43.0),
   FoodItem(name: '能量棒',        per100gKcal: 370, per100gProtein: 10.0, per100gCarbs: 60.0, per100gFat: 8.0),
 ];
-
-/// Case-insensitive search by food name.
-List<FoodItem> searchFood(String query) {
-  final q = query.trim().toLowerCase();
-  if (q.isEmpty) return kFoodLibrary;
-  return kFoodLibrary.where((f) => f.name.toLowerCase().contains(q)).toList();
-}

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../constants/exercise_library.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/l10n/library_labels.dart';
 import '../../core/l10n/log_value_labels.dart';
 import '../../core/theme/design_tokens.dart';
 import '../../models/log_values.dart';

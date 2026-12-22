@@ -1344,4 +1344,343 @@ class SEn extends S {
 
   @override
   String get supplementLoggedToday => 'Logged today';
+
+  @override
+  String get exerciseBenchPress => 'Bench press';
+
+  @override
+  String get exerciseDumbbellBenchPress => 'Dumbbell bench press';
+
+  @override
+  String get exerciseInclineBenchPress => 'Incline bench press';
+
+  @override
+  String get exerciseDeclineBenchPress => 'Decline bench press';
+
+  @override
+  String get exerciseDumbbellFly => 'Dumbbell fly';
+
+  @override
+  String get exerciseCableFly => 'Cable fly';
+
+  @override
+  String get exercisePecDeckFly => 'Pec deck fly';
+
+  @override
+  String get exerciseMachineChestPress => 'Machine chest press';
+
+  @override
+  String get exercisePushUp => 'Push-up';
+
+  @override
+  String get exerciseDiamondPushUp => 'Diamond push-up';
+
+  @override
+  String get exercisePullUp => 'Pull-up';
+
+  @override
+  String get exerciseBarbellRow => 'Barbell row';
+
+  @override
+  String get exerciseDumbbellRow => 'Dumbbell row';
+
+  @override
+  String get exerciseTBarRow => 'T-bar row';
+
+  @override
+  String get exerciseSeatedMachineRow => 'Seated machine row';
+
+  @override
+  String get exerciseLatPulldown => 'Lat pulldown';
+
+  @override
+  String get exerciseSeatedCableRow => 'Seated cable row';
+
+  @override
+  String get exerciseStraightArmPulldown => 'Straight-arm pulldown';
+
+  @override
+  String get exerciseBentOverReverseFly => 'Bent-over reverse fly';
+
+  @override
+  String get exerciseDeadlift => 'Deadlift';
+
+  @override
+  String get exerciseSquat => 'Squat';
+
+  @override
+  String get exerciseLegPress => 'Leg press';
+
+  @override
+  String get exerciseLegExtension => 'Leg extension';
+
+  @override
+  String get exerciseLegCurl => 'Leg curl';
+
+  @override
+  String get exerciseHipThrust => 'Hip thrust';
+
+  @override
+  String get exerciseBulgarianSplitSquat => 'Bulgarian split squat';
+
+  @override
+  String get exerciseDumbbellLunge => 'Dumbbell lunge';
+
+  @override
+  String get exerciseSumoSquat => 'Sumo squat';
+
+  @override
+  String get exerciseStandingCalfRaise => 'Standing calf raise';
+
+  @override
+  String get exerciseBoxSquat => 'Box squat';
+
+  @override
+  String get exerciseDumbbellShoulderPress => 'Dumbbell shoulder press';
+
+  @override
+  String get exerciseOverheadPress => 'Overhead press';
+
+  @override
+  String get exerciseMachineShoulderPress => 'Machine shoulder press';
+
+  @override
+  String get exerciseArnoldPress => 'Arnold press';
+
+  @override
+  String get exerciseLateralRaise => 'Lateral raise';
+
+  @override
+  String get exerciseFrontRaise => 'Front raise';
+
+  @override
+  String get exerciseCableLateralRaise => 'Cable lateral raise';
+
+  @override
+  String get exerciseCableFrontRaise => 'Cable front raise';
+
+  @override
+  String get exerciseRearDeltFly => 'Rear delt fly';
+
+  @override
+  String get exerciseUprightRow => 'Upright row';
+
+  @override
+  String get exerciseBarbellCurl => 'Barbell curl';
+
+  @override
+  String get exerciseDumbbellCurl => 'Dumbbell curl';
+
+  @override
+  String get exerciseHammerCurl => 'Hammer curl';
+
+  @override
+  String get exercisePreacherCurl => 'Preacher curl';
+
+  @override
+  String get exerciseReverseCurl => 'Reverse curl';
+
+  @override
+  String get exerciseCableCurl => 'Cable curl';
+
+  @override
+  String get exerciseCloseGripBenchPress => 'Close-grip bench press';
+
+  @override
+  String get exerciseDips => 'Dips';
+
+  @override
+  String get exerciseTricepsPushdown => 'Triceps pushdown';
+
+  @override
+  String get exerciseOverheadDumbbellExtension => 'Overhead dumbbell extension';
+
+  @override
+  String get exerciseSitUp => 'Sit-up';
+
+  @override
+  String get exerciseCrunch => 'Crunch';
+
+  @override
+  String get exercisePlank => 'Plank';
+
+  @override
+  String get exerciseRussianTwist => 'Russian twist';
+
+  @override
+  String get exerciseHangingLegRaise => 'Hanging leg raise';
+
+  @override
+  String get exerciseObliqueCrunch => 'Oblique crunch';
+
+  @override
+  String get exerciseDeadBug => 'Dead bug';
+
+  @override
+  String get exerciseSuperman => 'Superman';
+
+  @override
+  String get exerciseCableCrunch => 'Cable crunch';
+
+  @override
+  String get exerciseAbWheelRollout => 'Ab wheel rollout';
+
+  @override
+  String get equipmentBarbell => 'Barbell';
+
+  @override
+  String get equipmentDumbbell => 'Dumbbell';
+
+  @override
+  String get equipmentBodyweight => 'Bodyweight';
+
+  @override
+  String get equipmentMachine => 'Machine';
+
+  @override
+  String get equipmentCable => 'Cable';
+
+  @override
+  String get foodChickenBreast => 'Chicken breast';
+
+  @override
+  String get foodLeanBeef => 'Beef (lean)';
+
+  @override
+  String get foodLeanPork => 'Pork (lean)';
+
+  @override
+  String get foodSalmon => 'Salmon';
+
+  @override
+  String get foodCannedTuna => 'Canned tuna';
+
+  @override
+  String get foodShrimp => 'Shrimp';
+
+  @override
+  String get foodEgg => 'Egg';
+
+  @override
+  String get foodEggWhite => 'Egg white';
+
+  @override
+  String get foodSteamedFish => 'Steamed fish';
+
+  @override
+  String get foodFriedChickenBreast => 'Fried chicken breast';
+
+  @override
+  String get foodWhiteRice => 'White rice';
+
+  @override
+  String get foodOats => 'Oats';
+
+  @override
+  String get foodWholeWheatBread => 'Whole wheat bread';
+
+  @override
+  String get foodPasta => 'Pasta';
+
+  @override
+  String get foodSweetPotato => 'Sweet potato';
+
+  @override
+  String get foodPotato => 'Potato';
+
+  @override
+  String get foodCorn => 'Corn';
+
+  @override
+  String get foodSteamedBun => 'Steamed bun (mantou)';
+
+  @override
+  String get foodRicePorridge => 'Rice porridge (congee)';
+
+  @override
+  String get foodMeatBun => 'Meat bun (baozi)';
+
+  @override
+  String get foodPorkCabbageDumplings => 'Pork & cabbage dumplings';
+
+  @override
+  String get foodBroccoli => 'Broccoli';
+
+  @override
+  String get foodSpinach => 'Spinach';
+
+  @override
+  String get foodCucumber => 'Cucumber';
+
+  @override
+  String get foodTomato => 'Tomato';
+
+  @override
+  String get foodCarrot => 'Carrot';
+
+  @override
+  String get foodNapaCabbage => 'Napa cabbage';
+
+  @override
+  String get foodGreenSalad => 'Green salad';
+
+  @override
+  String get foodTomatoEggStirFry => 'Tomato and egg stir-fry';
+
+  @override
+  String get foodApple => 'Apple';
+
+  @override
+  String get foodBanana => 'Banana';
+
+  @override
+  String get foodBlueberries => 'Blueberries';
+
+  @override
+  String get foodOrange => 'Orange';
+
+  @override
+  String get foodStrawberries => 'Strawberries';
+
+  @override
+  String get foodWholeMilk => 'Whole milk';
+
+  @override
+  String get foodGreekYogurt => 'Greek yogurt';
+
+  @override
+  String get foodSoyMilk => 'Soy milk (unsweetened)';
+
+  @override
+  String get foodTofu => 'Tofu';
+
+  @override
+  String get foodEdamame => 'Edamame';
+
+  @override
+  String get foodChickpeas => 'Chickpeas';
+
+  @override
+  String get foodAlmonds => 'Almonds';
+
+  @override
+  String get foodPeanuts => 'Peanuts';
+
+  @override
+  String get foodOliveOil => 'Olive oil';
+
+  @override
+  String get foodWheyProtein => 'Whey protein powder';
+
+  @override
+  String get foodAmericano => 'Americano';
+
+  @override
+  String get foodWholeMilkLatte => 'Latte (whole milk)';
+
+  @override
+  String get foodDarkChocolate => 'Dark chocolate (70%)';
+
+  @override
+  String get foodEnergyBar => 'Energy bar';
 }

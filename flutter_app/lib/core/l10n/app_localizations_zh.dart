@@ -1306,4 +1306,343 @@ class SZh extends S {
 
   @override
   String get supplementLoggedToday => '今日已记录';
+
+  @override
+  String get exerciseBenchPress => '卧推';
+
+  @override
+  String get exerciseDumbbellBenchPress => '哑铃卧推';
+
+  @override
+  String get exerciseInclineBenchPress => '上斜卧推';
+
+  @override
+  String get exerciseDeclineBenchPress => '下斜卧推';
+
+  @override
+  String get exerciseDumbbellFly => '哑铃飞鸟';
+
+  @override
+  String get exerciseCableFly => '绳索飞鸟';
+
+  @override
+  String get exercisePecDeckFly => '蝴蝶机夹胸';
+
+  @override
+  String get exerciseMachineChestPress => '坐姿推胸';
+
+  @override
+  String get exercisePushUp => '俯卧撑';
+
+  @override
+  String get exerciseDiamondPushUp => '钻石俯卧撑';
+
+  @override
+  String get exercisePullUp => '引体向上';
+
+  @override
+  String get exerciseBarbellRow => '杠铃划船';
+
+  @override
+  String get exerciseDumbbellRow => '哑铃划船';
+
+  @override
+  String get exerciseTBarRow => 'T杠划船';
+
+  @override
+  String get exerciseSeatedMachineRow => '坐姿划船';
+
+  @override
+  String get exerciseLatPulldown => '高位下拉';
+
+  @override
+  String get exerciseSeatedCableRow => '绳索划船';
+
+  @override
+  String get exerciseStraightArmPulldown => '直臂下压';
+
+  @override
+  String get exerciseBentOverReverseFly => '俯身飞鸟';
+
+  @override
+  String get exerciseDeadlift => '硬拉';
+
+  @override
+  String get exerciseSquat => '深蹲';
+
+  @override
+  String get exerciseLegPress => '腿举';
+
+  @override
+  String get exerciseLegExtension => '腿屈伸';
+
+  @override
+  String get exerciseLegCurl => '腿弯举';
+
+  @override
+  String get exerciseHipThrust => '臀推';
+
+  @override
+  String get exerciseBulgarianSplitSquat => '保加利亚深蹲';
+
+  @override
+  String get exerciseDumbbellLunge => '哑铃弓步蹲';
+
+  @override
+  String get exerciseSumoSquat => '相扑深蹲';
+
+  @override
+  String get exerciseStandingCalfRaise => '站姿提踵';
+
+  @override
+  String get exerciseBoxSquat => '箱式深蹲';
+
+  @override
+  String get exerciseDumbbellShoulderPress => '哑铃肩推';
+
+  @override
+  String get exerciseOverheadPress => '杠铃推举';
+
+  @override
+  String get exerciseMachineShoulderPress => '坐姿推举';
+
+  @override
+  String get exerciseArnoldPress => '阿诺德推举';
+
+  @override
+  String get exerciseLateralRaise => '侧平举';
+
+  @override
+  String get exerciseFrontRaise => '前平举';
+
+  @override
+  String get exerciseCableLateralRaise => '绳索侧平举';
+
+  @override
+  String get exerciseCableFrontRaise => '绳索前平举';
+
+  @override
+  String get exerciseRearDeltFly => '俯身反飞鸟';
+
+  @override
+  String get exerciseUprightRow => '直立划船';
+
+  @override
+  String get exerciseBarbellCurl => '杠铃弯举';
+
+  @override
+  String get exerciseDumbbellCurl => '哑铃弯举';
+
+  @override
+  String get exerciseHammerCurl => '锤式弯举';
+
+  @override
+  String get exercisePreacherCurl => '牧师弯举';
+
+  @override
+  String get exerciseReverseCurl => '反握弯举';
+
+  @override
+  String get exerciseCableCurl => '绳索弯举';
+
+  @override
+  String get exerciseCloseGripBenchPress => '窄距卧推';
+
+  @override
+  String get exerciseDips => '双杠臂屈伸';
+
+  @override
+  String get exerciseTricepsPushdown => '绳索下压';
+
+  @override
+  String get exerciseOverheadDumbbellExtension => '哑铃臂屈伸';
+
+  @override
+  String get exerciseSitUp => '仰卧起坐';
+
+  @override
+  String get exerciseCrunch => '卷腹';
+
+  @override
+  String get exercisePlank => '平板支撑';
+
+  @override
+  String get exerciseRussianTwist => '俄罗斯转体';
+
+  @override
+  String get exerciseHangingLegRaise => '悬挂举腿';
+
+  @override
+  String get exerciseObliqueCrunch => '侧卷腹';
+
+  @override
+  String get exerciseDeadBug => '死虫式';
+
+  @override
+  String get exerciseSuperman => '超人式';
+
+  @override
+  String get exerciseCableCrunch => '绳索卷腹';
+
+  @override
+  String get exerciseAbWheelRollout => '腹轮';
+
+  @override
+  String get equipmentBarbell => '杠铃';
+
+  @override
+  String get equipmentDumbbell => '哑铃';
+
+  @override
+  String get equipmentBodyweight => '自重';
+
+  @override
+  String get equipmentMachine => '器械';
+
+  @override
+  String get equipmentCable => '绳索';
+
+  @override
+  String get foodChickenBreast => '鸡胸肉';
+
+  @override
+  String get foodLeanBeef => '牛肉（瘦）';
+
+  @override
+  String get foodLeanPork => '猪肉（瘦）';
+
+  @override
+  String get foodSalmon => '三文鱼';
+
+  @override
+  String get foodCannedTuna => '金枪鱼罐头';
+
+  @override
+  String get foodShrimp => '虾';
+
+  @override
+  String get foodEgg => '鸡蛋';
+
+  @override
+  String get foodEggWhite => '鸡蛋白';
+
+  @override
+  String get foodSteamedFish => '清蒸鱼';
+
+  @override
+  String get foodFriedChickenBreast => '炸鸡胸';
+
+  @override
+  String get foodWhiteRice => '白米饭';
+
+  @override
+  String get foodOats => '燕麦片';
+
+  @override
+  String get foodWholeWheatBread => '全麦面包';
+
+  @override
+  String get foodPasta => '意大利面';
+
+  @override
+  String get foodSweetPotato => '红薯';
+
+  @override
+  String get foodPotato => '土豆';
+
+  @override
+  String get foodCorn => '玉米';
+
+  @override
+  String get foodSteamedBun => '馒头';
+
+  @override
+  String get foodRicePorridge => '米粥';
+
+  @override
+  String get foodMeatBun => '包子（肉）';
+
+  @override
+  String get foodPorkCabbageDumplings => '饺子（猪肉白菜）';
+
+  @override
+  String get foodBroccoli => '西兰花';
+
+  @override
+  String get foodSpinach => '菠菜';
+
+  @override
+  String get foodCucumber => '黄瓜';
+
+  @override
+  String get foodTomato => '西红柿';
+
+  @override
+  String get foodCarrot => '胡萝卜';
+
+  @override
+  String get foodNapaCabbage => '白菜';
+
+  @override
+  String get foodGreenSalad => '生菜沙拉';
+
+  @override
+  String get foodTomatoEggStirFry => '番茄炒蛋';
+
+  @override
+  String get foodApple => '苹果';
+
+  @override
+  String get foodBanana => '香蕉';
+
+  @override
+  String get foodBlueberries => '蓝莓';
+
+  @override
+  String get foodOrange => '橙子';
+
+  @override
+  String get foodStrawberries => '草莓';
+
+  @override
+  String get foodWholeMilk => '全脂牛奶';
+
+  @override
+  String get foodGreekYogurt => '希腊酸奶';
+
+  @override
+  String get foodSoyMilk => '豆浆';
+
+  @override
+  String get foodTofu => '豆腐';
+
+  @override
+  String get foodEdamame => '毛豆';
+
+  @override
+  String get foodChickpeas => '鹰嘴豆';
+
+  @override
+  String get foodAlmonds => '杏仁';
+
+  @override
+  String get foodPeanuts => '花生';
+
+  @override
+  String get foodOliveOil => '橄榄油';
+
+  @override
+  String get foodWheyProtein => '乳清蛋白粉';
+
+  @override
+  String get foodAmericano => '美式咖啡';
+
+  @override
+  String get foodWholeMilkLatte => '全脂拿铁';
+
+  @override
+  String get foodDarkChocolate => '黑巧克力(70%)';
+
+  @override
+  String get foodEnergyBar => '能量棒';
 }

@@ -2604,6 +2604,684 @@ abstract class S {
   /// In zh, this message translates to:
   /// **'今日已记录'**
   String get supplementLoggedToday;
+
+  /// No description provided for @exerciseBenchPress.
+  ///
+  /// In zh, this message translates to:
+  /// **'卧推'**
+  String get exerciseBenchPress;
+
+  /// No description provided for @exerciseDumbbellBenchPress.
+  ///
+  /// In zh, this message translates to:
+  /// **'哑铃卧推'**
+  String get exerciseDumbbellBenchPress;
+
+  /// No description provided for @exerciseInclineBenchPress.
+  ///
+  /// In zh, this message translates to:
+  /// **'上斜卧推'**
+  String get exerciseInclineBenchPress;
+
+  /// No description provided for @exerciseDeclineBenchPress.
+  ///
+  /// In zh, this message translates to:
+  /// **'下斜卧推'**
+  String get exerciseDeclineBenchPress;
+
+  /// No description provided for @exerciseDumbbellFly.
+  ///
+  /// In zh, this message translates to:
+  /// **'哑铃飞鸟'**
+  String get exerciseDumbbellFly;
+
+  /// No description provided for @exerciseCableFly.
+  ///
+  /// In zh, this message translates to:
+  /// **'绳索飞鸟'**
+  String get exerciseCableFly;
+
+  /// No description provided for @exercisePecDeckFly.
+  ///
+  /// In zh, this message translates to:
+  /// **'蝴蝶机夹胸'**
+  String get exercisePecDeckFly;
+
+  /// No description provided for @exerciseMachineChestPress.
+  ///
+  /// In zh, this message translates to:
+  /// **'坐姿推胸'**
+  String get exerciseMachineChestPress;
+
+  /// No description provided for @exercisePushUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'俯卧撑'**
+  String get exercisePushUp;
+
+  /// No description provided for @exerciseDiamondPushUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'钻石俯卧撑'**
+  String get exerciseDiamondPushUp;
+
+  /// No description provided for @exercisePullUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'引体向上'**
+  String get exercisePullUp;
+
+  /// No description provided for @exerciseBarbellRow.
+  ///
+  /// In zh, this message translates to:
+  /// **'杠铃划船'**
+  String get exerciseBarbellRow;
+
+  /// No description provided for @exerciseDumbbellRow.
+  ///
+  /// In zh, this message translates to:
+  /// **'哑铃划船'**
+  String get exerciseDumbbellRow;
+
+  /// No description provided for @exerciseTBarRow.
+  ///
+  /// In zh, this message translates to:
+  /// **'T杠划船'**
+  String get exerciseTBarRow;
+
+  /// No description provided for @exerciseSeatedMachineRow.
+  ///
+  /// In zh, this message translates to:
+  /// **'坐姿划船'**
+  String get exerciseSeatedMachineRow;
+
+  /// No description provided for @exerciseLatPulldown.
+  ///
+  /// In zh, this message translates to:
+  /// **'高位下拉'**
+  String get exerciseLatPulldown;
+
+  /// No description provided for @exerciseSeatedCableRow.
+  ///
+  /// In zh, this message translates to:
+  /// **'绳索划船'**
+  String get exerciseSeatedCableRow;
+
+  /// No description provided for @exerciseStraightArmPulldown.
+  ///
+  /// In zh, this message translates to:
+  /// **'直臂下压'**
+  String get exerciseStraightArmPulldown;
+
+  /// No description provided for @exerciseBentOverReverseFly.
+  ///
+  /// In zh, this message translates to:
+  /// **'俯身飞鸟'**
+  String get exerciseBentOverReverseFly;
+
+  /// No description provided for @exerciseDeadlift.
+  ///
+  /// In zh, this message translates to:
+  /// **'硬拉'**
+  String get exerciseDeadlift;
+
+  /// No description provided for @exerciseSquat.
+  ///
+  /// In zh, this message translates to:
+  /// **'深蹲'**
+  String get exerciseSquat;
+
+  /// No description provided for @exerciseLegPress.
+  ///
+  /// In zh, this message translates to:
+  /// **'腿举'**
+  String get exerciseLegPress;
+
+  /// No description provided for @exerciseLegExtension.
+  ///
+  /// In zh, this message translates to:
+  /// **'腿屈伸'**
+  String get exerciseLegExtension;
+
+  /// No description provided for @exerciseLegCurl.
+  ///
+  /// In zh, this message translates to:
+  /// **'腿弯举'**
+  String get exerciseLegCurl;
+
+  /// No description provided for @exerciseHipThrust.
+  ///
+  /// In zh, this message translates to:
+  /// **'臀推'**
+  String get exerciseHipThrust;
+
+  /// No description provided for @exerciseBulgarianSplitSquat.
+  ///
+  /// In zh, this message translates to:
+  /// **'保加利亚深蹲'**
+  String get exerciseBulgarianSplitSquat;
+
+  /// No description provided for @exerciseDumbbellLunge.
+  ///
+  /// In zh, this message translates to:
+  /// **'哑铃弓步蹲'**
+  String get exerciseDumbbellLunge;
+
+  /// No description provided for @exerciseSumoSquat.
+  ///
+  /// In zh, this message translates to:
+  /// **'相扑深蹲'**
+  String get exerciseSumoSquat;
+
+  /// No description provided for @exerciseStandingCalfRaise.
+  ///
+  /// In zh, this message translates to:
+  /// **'站姿提踵'**
+  String get exerciseStandingCalfRaise;
+
+  /// No description provided for @exerciseBoxSquat.
+  ///
+  /// In zh, this message translates to:
+  /// **'箱式深蹲'**
+  String get exerciseBoxSquat;
+
+  /// No description provided for @exerciseDumbbellShoulderPress.
+  ///
+  /// In zh, this message translates to:
+  /// **'哑铃肩推'**
+  String get exerciseDumbbellShoulderPress;
+
+  /// No description provided for @exerciseOverheadPress.
+  ///
+  /// In zh, this message translates to:
+  /// **'杠铃推举'**
+  String get exerciseOverheadPress;
+
+  /// No description provided for @exerciseMachineShoulderPress.
+  ///
+  /// In zh, this message translates to:
+  /// **'坐姿推举'**
+  String get exerciseMachineShoulderPress;
+
+  /// No description provided for @exerciseArnoldPress.
+  ///
+  /// In zh, this message translates to:
+  /// **'阿诺德推举'**
+  String get exerciseArnoldPress;
+
+  /// No description provided for @exerciseLateralRaise.
+  ///
+  /// In zh, this message translates to:
+  /// **'侧平举'**
+  String get exerciseLateralRaise;
+
+  /// No description provided for @exerciseFrontRaise.
+  ///
+  /// In zh, this message translates to:
+  /// **'前平举'**
+  String get exerciseFrontRaise;
+
+  /// No description provided for @exerciseCableLateralRaise.
+  ///
+  /// In zh, this message translates to:
+  /// **'绳索侧平举'**
+  String get exerciseCableLateralRaise;
+
+  /// No description provided for @exerciseCableFrontRaise.
+  ///
+  /// In zh, this message translates to:
+  /// **'绳索前平举'**
+  String get exerciseCableFrontRaise;
+
+  /// No description provided for @exerciseRearDeltFly.
+  ///
+  /// In zh, this message translates to:
+  /// **'俯身反飞鸟'**
+  String get exerciseRearDeltFly;
+
+  /// No description provided for @exerciseUprightRow.
+  ///
+  /// In zh, this message translates to:
+  /// **'直立划船'**
+  String get exerciseUprightRow;
+
+  /// No description provided for @exerciseBarbellCurl.
+  ///
+  /// In zh, this message translates to:
+  /// **'杠铃弯举'**
+  String get exerciseBarbellCurl;
+
+  /// No description provided for @exerciseDumbbellCurl.
+  ///
+  /// In zh, this message translates to:
+  /// **'哑铃弯举'**
+  String get exerciseDumbbellCurl;
+
+  /// No description provided for @exerciseHammerCurl.
+  ///
+  /// In zh, this message translates to:
+  /// **'锤式弯举'**
+  String get exerciseHammerCurl;
+
+  /// No description provided for @exercisePreacherCurl.
+  ///
+  /// In zh, this message translates to:
+  /// **'牧师弯举'**
+  String get exercisePreacherCurl;
+
+  /// No description provided for @exerciseReverseCurl.
+  ///
+  /// In zh, this message translates to:
+  /// **'反握弯举'**
+  String get exerciseReverseCurl;
+
+  /// No description provided for @exerciseCableCurl.
+  ///
+  /// In zh, this message translates to:
+  /// **'绳索弯举'**
+  String get exerciseCableCurl;
+
+  /// No description provided for @exerciseCloseGripBenchPress.
+  ///
+  /// In zh, this message translates to:
+  /// **'窄距卧推'**
+  String get exerciseCloseGripBenchPress;
+
+  /// No description provided for @exerciseDips.
+  ///
+  /// In zh, this message translates to:
+  /// **'双杠臂屈伸'**
+  String get exerciseDips;
+
+  /// No description provided for @exerciseTricepsPushdown.
+  ///
+  /// In zh, this message translates to:
+  /// **'绳索下压'**
+  String get exerciseTricepsPushdown;
+
+  /// No description provided for @exerciseOverheadDumbbellExtension.
+  ///
+  /// In zh, this message translates to:
+  /// **'哑铃臂屈伸'**
+  String get exerciseOverheadDumbbellExtension;
+
+  /// No description provided for @exerciseSitUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'仰卧起坐'**
+  String get exerciseSitUp;
+
+  /// No description provided for @exerciseCrunch.
+  ///
+  /// In zh, this message translates to:
+  /// **'卷腹'**
+  String get exerciseCrunch;
+
+  /// No description provided for @exercisePlank.
+  ///
+  /// In zh, this message translates to:
+  /// **'平板支撑'**
+  String get exercisePlank;
+
+  /// No description provided for @exerciseRussianTwist.
+  ///
+  /// In zh, this message translates to:
+  /// **'俄罗斯转体'**
+  String get exerciseRussianTwist;
+
+  /// No description provided for @exerciseHangingLegRaise.
+  ///
+  /// In zh, this message translates to:
+  /// **'悬挂举腿'**
+  String get exerciseHangingLegRaise;
+
+  /// No description provided for @exerciseObliqueCrunch.
+  ///
+  /// In zh, this message translates to:
+  /// **'侧卷腹'**
+  String get exerciseObliqueCrunch;
+
+  /// No description provided for @exerciseDeadBug.
+  ///
+  /// In zh, this message translates to:
+  /// **'死虫式'**
+  String get exerciseDeadBug;
+
+  /// No description provided for @exerciseSuperman.
+  ///
+  /// In zh, this message translates to:
+  /// **'超人式'**
+  String get exerciseSuperman;
+
+  /// No description provided for @exerciseCableCrunch.
+  ///
+  /// In zh, this message translates to:
+  /// **'绳索卷腹'**
+  String get exerciseCableCrunch;
+
+  /// No description provided for @exerciseAbWheelRollout.
+  ///
+  /// In zh, this message translates to:
+  /// **'腹轮'**
+  String get exerciseAbWheelRollout;
+
+  /// No description provided for @equipmentBarbell.
+  ///
+  /// In zh, this message translates to:
+  /// **'杠铃'**
+  String get equipmentBarbell;
+
+  /// No description provided for @equipmentDumbbell.
+  ///
+  /// In zh, this message translates to:
+  /// **'哑铃'**
+  String get equipmentDumbbell;
+
+  /// No description provided for @equipmentBodyweight.
+  ///
+  /// In zh, this message translates to:
+  /// **'自重'**
+  String get equipmentBodyweight;
+
+  /// No description provided for @equipmentMachine.
+  ///
+  /// In zh, this message translates to:
+  /// **'器械'**
+  String get equipmentMachine;
+
+  /// No description provided for @equipmentCable.
+  ///
+  /// In zh, this message translates to:
+  /// **'绳索'**
+  String get equipmentCable;
+
+  /// No description provided for @foodChickenBreast.
+  ///
+  /// In zh, this message translates to:
+  /// **'鸡胸肉'**
+  String get foodChickenBreast;
+
+  /// No description provided for @foodLeanBeef.
+  ///
+  /// In zh, this message translates to:
+  /// **'牛肉（瘦）'**
+  String get foodLeanBeef;
+
+  /// No description provided for @foodLeanPork.
+  ///
+  /// In zh, this message translates to:
+  /// **'猪肉（瘦）'**
+  String get foodLeanPork;
+
+  /// No description provided for @foodSalmon.
+  ///
+  /// In zh, this message translates to:
+  /// **'三文鱼'**
+  String get foodSalmon;
+
+  /// No description provided for @foodCannedTuna.
+  ///
+  /// In zh, this message translates to:
+  /// **'金枪鱼罐头'**
+  String get foodCannedTuna;
+
+  /// No description provided for @foodShrimp.
+  ///
+  /// In zh, this message translates to:
+  /// **'虾'**
+  String get foodShrimp;
+
+  /// No description provided for @foodEgg.
+  ///
+  /// In zh, this message translates to:
+  /// **'鸡蛋'**
+  String get foodEgg;
+
+  /// No description provided for @foodEggWhite.
+  ///
+  /// In zh, this message translates to:
+  /// **'鸡蛋白'**
+  String get foodEggWhite;
+
+  /// No description provided for @foodSteamedFish.
+  ///
+  /// In zh, this message translates to:
+  /// **'清蒸鱼'**
+  String get foodSteamedFish;
+
+  /// No description provided for @foodFriedChickenBreast.
+  ///
+  /// In zh, this message translates to:
+  /// **'炸鸡胸'**
+  String get foodFriedChickenBreast;
+
+  /// No description provided for @foodWhiteRice.
+  ///
+  /// In zh, this message translates to:
+  /// **'白米饭'**
+  String get foodWhiteRice;
+
+  /// No description provided for @foodOats.
+  ///
+  /// In zh, this message translates to:
+  /// **'燕麦片'**
+  String get foodOats;
+
+  /// No description provided for @foodWholeWheatBread.
+  ///
+  /// In zh, this message translates to:
+  /// **'全麦面包'**
+  String get foodWholeWheatBread;
+
+  /// No description provided for @foodPasta.
+  ///
+  /// In zh, this message translates to:
+  /// **'意大利面'**
+  String get foodPasta;
+
+  /// No description provided for @foodSweetPotato.
+  ///
+  /// In zh, this message translates to:
+  /// **'红薯'**
+  String get foodSweetPotato;
+
+  /// No description provided for @foodPotato.
+  ///
+  /// In zh, this message translates to:
+  /// **'土豆'**
+  String get foodPotato;
+
+  /// No description provided for @foodCorn.
+  ///
+  /// In zh, this message translates to:
+  /// **'玉米'**
+  String get foodCorn;
+
+  /// No description provided for @foodSteamedBun.
+  ///
+  /// In zh, this message translates to:
+  /// **'馒头'**
+  String get foodSteamedBun;
+
+  /// No description provided for @foodRicePorridge.
+  ///
+  /// In zh, this message translates to:
+  /// **'米粥'**
+  String get foodRicePorridge;
+
+  /// No description provided for @foodMeatBun.
+  ///
+  /// In zh, this message translates to:
+  /// **'包子（肉）'**
+  String get foodMeatBun;
+
+  /// No description provided for @foodPorkCabbageDumplings.
+  ///
+  /// In zh, this message translates to:
+  /// **'饺子（猪肉白菜）'**
+  String get foodPorkCabbageDumplings;
+
+  /// No description provided for @foodBroccoli.
+  ///
+  /// In zh, this message translates to:
+  /// **'西兰花'**
+  String get foodBroccoli;
+
+  /// No description provided for @foodSpinach.
+  ///
+  /// In zh, this message translates to:
+  /// **'菠菜'**
+  String get foodSpinach;
+
+  /// No description provided for @foodCucumber.
+  ///
+  /// In zh, this message translates to:
+  /// **'黄瓜'**
+  String get foodCucumber;
+
+  /// No description provided for @foodTomato.
+  ///
+  /// In zh, this message translates to:
+  /// **'西红柿'**
+  String get foodTomato;
+
+  /// No description provided for @foodCarrot.
+  ///
+  /// In zh, this message translates to:
+  /// **'胡萝卜'**
+  String get foodCarrot;
+
+  /// No description provided for @foodNapaCabbage.
+  ///
+  /// In zh, this message translates to:
+  /// **'白菜'**
+  String get foodNapaCabbage;
+
+  /// No description provided for @foodGreenSalad.
+  ///
+  /// In zh, this message translates to:
+  /// **'生菜沙拉'**
+  String get foodGreenSalad;
+
+  /// No description provided for @foodTomatoEggStirFry.
+  ///
+  /// In zh, this message translates to:
+  /// **'番茄炒蛋'**
+  String get foodTomatoEggStirFry;
+
+  /// No description provided for @foodApple.
+  ///
+  /// In zh, this message translates to:
+  /// **'苹果'**
+  String get foodApple;
+
+  /// No description provided for @foodBanana.
+  ///
+  /// In zh, this message translates to:
+  /// **'香蕉'**
+  String get foodBanana;
+
+  /// No description provided for @foodBlueberries.
+  ///
+  /// In zh, this message translates to:
+  /// **'蓝莓'**
+  String get foodBlueberries;
+
+  /// No description provided for @foodOrange.
+  ///
+  /// In zh, this message translates to:
+  /// **'橙子'**
+  String get foodOrange;
+
+  /// No description provided for @foodStrawberries.
+  ///
+  /// In zh, this message translates to:
+  /// **'草莓'**
+  String get foodStrawberries;
+
+  /// No description provided for @foodWholeMilk.
+  ///
+  /// In zh, this message translates to:
+  /// **'全脂牛奶'**
+  String get foodWholeMilk;
+
+  /// No description provided for @foodGreekYogurt.
+  ///
+  /// In zh, this message translates to:
+  /// **'希腊酸奶'**
+  String get foodGreekYogurt;
+
+  /// No description provided for @foodSoyMilk.
+  ///
+  /// In zh, this message translates to:
+  /// **'豆浆'**
+  String get foodSoyMilk;
+
+  /// No description provided for @foodTofu.
+  ///
+  /// In zh, this message translates to:
+  /// **'豆腐'**
+  String get foodTofu;
+
+  /// No description provided for @foodEdamame.
+  ///
+  /// In zh, this message translates to:
+  /// **'毛豆'**
+  String get foodEdamame;
+
+  /// No description provided for @foodChickpeas.
+  ///
+  /// In zh, this message translates to:
+  /// **'鹰嘴豆'**
+  String get foodChickpeas;
+
+  /// No description provided for @foodAlmonds.
+  ///
+  /// In zh, this message translates to:
+  /// **'杏仁'**
+  String get foodAlmonds;
+
+  /// No description provided for @foodPeanuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'花生'**
+  String get foodPeanuts;
+
+  /// No description provided for @foodOliveOil.
+  ///
+  /// In zh, this message translates to:
+  /// **'橄榄油'**
+  String get foodOliveOil;
+
+  /// No description provided for @foodWheyProtein.
+  ///
+  /// In zh, this message translates to:
+  /// **'乳清蛋白粉'**
+  String get foodWheyProtein;
+
+  /// No description provided for @foodAmericano.
+  ///
+  /// In zh, this message translates to:
+  /// **'美式咖啡'**
+  String get foodAmericano;
+
+  /// No description provided for @foodWholeMilkLatte.
+  ///
+  /// In zh, this message translates to:
+  /// **'全脂拿铁'**
+  String get foodWholeMilkLatte;
+
+  /// No description provided for @foodDarkChocolate.
+  ///
+  /// In zh, this message translates to:
+  /// **'黑巧克力(70%)'**
+  String get foodDarkChocolate;
+
+  /// No description provided for @foodEnergyBar.
+  ///
+  /// In zh, this message translates to:
+  /// **'能量棒'**
+  String get foodEnergyBar;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {
