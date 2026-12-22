@@ -170,6 +170,7 @@ class _SleepLogSheetState extends ConsumerState<SleepLogSheet> {
       Text(_s.sleepDurationTitle, style: MirrorText.overline),
       const SizedBox(height: 12),
       Container(
+        width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: MirrorColors.bg2,

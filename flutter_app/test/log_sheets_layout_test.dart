@@ -140,6 +140,30 @@ void main() {
         }
       });
 
+      testWidgets('workout calorie row: label on the left, number and Edit on the right ($at)',
+          (tester) async {
+        await openSheet(tester, const WorkoutLogSheet(), lang, scale);
+        final label = tester.getRect(find.text(s.workoutEstimatedBurn));
+        final edit = tester.getRect(find.text(s.editBtn));
+        final number = tester.getRect(find.text('300'));   // 30 min running, medium
+        expect(label.left, closeTo(24, 1));
+        if (number.top < label.bottom) {    // one line: Edit at the right, a gap after the label
+          expect(edit.right, closeTo(_screenWidth - 24, 1));
+          expect(number.left - label.right, greaterThanOrEqualTo(12));
+        } else {                            // the number and Edit on the next line
+          expect(number.left, closeTo(24, 1));
+          expect(edit.right, lessThanOrEqualTo(_screenWidth - 24));
+        }
+      });
+
+      testWidgets('sleep duration box spans the sheet ($at)', (tester) async {
+        await openSheet(tester, const SleepLogSheet(), lang, scale);
+        final box = tester.getRect(find.ancestor(
+            of: find.textContaining(s.sleepDuration), matching: find.byType(Container)).first);
+        expect(box.left, closeTo(24, 1));
+        expect(box.right, closeTo(_screenWidth - 24, 1));
+      });
+
       testWidgets('diet sheet: search and manual, no overflow ($at)', (tester) async {
         final errors = await layoutErrors(() async {
           await openSheet(tester, const DietLogSheet(), lang, scale);

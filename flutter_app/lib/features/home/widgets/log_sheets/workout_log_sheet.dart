@@ -482,39 +482,44 @@ class _WorkoutLogSheetState extends ConsumerState<WorkoutLogSheet> {
         ])
       else
         // The label on the left, the number and Edit on the right; on a narrow screen or
-        // with large text they move to the next line, and Edit below the number.
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.end,
-          runSpacing: 4,
-          children: [
-            Text(_s.workoutEstimatedBurn, style: MirrorText.body),
-            Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.end,
-                spacing: 12, children: [
-              Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                Text('$_estimatedCalories', style: MirrorText.displayMd),
-                const SizedBox(width: 4),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text(' kcal', style: MirrorText.unitLg),
+        // with large text they move to the next line (left-aligned), and Edit below the
+        // number.
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              Text(_s.workoutEstimatedBurn, style: MirrorText.body),
+              Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.end,
+                  spacing: 12, children: [
+                Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                  Text('$_estimatedCalories', style: MirrorText.displayMd),
+                  const SizedBox(width: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(' kcal', style: MirrorText.unitLg),
+                  ),
+                ]),
+                GestureDetector(
+                  onTap: () => setState(() {
+                    _calorieEditCtrl.text =
+                        (_manualCalories ?? _estimatedCalories).toString();
+                    _showCalorieEditor = true;
+                  }),
+                  child: Text(_s.editBtn,
+                      style: MirrorText.caption.copyWith(
+                        color: MirrorColors.text2,
+                        decoration: TextDecoration.underline,
+                        decorationColor: MirrorColors.text2,
+                      )),
                 ),
               ]),
-              GestureDetector(
-                onTap: () => setState(() {
-                  _calorieEditCtrl.text =
-                      (_manualCalories ?? _estimatedCalories).toString();
-                  _showCalorieEditor = true;
-                }),
-                child: Text(_s.editBtn,
-                    style: MirrorText.caption.copyWith(
-                      color: MirrorColors.text2,
-                      decoration: TextDecoration.underline,
-                      decorationColor: MirrorColors.text2,
-                    )),
-              ),
-            ]),
-          ],
+            ],
+          ),
         ),
     ]);
   }
