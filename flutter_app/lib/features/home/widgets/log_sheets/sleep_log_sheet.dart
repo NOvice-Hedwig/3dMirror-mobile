@@ -176,10 +176,14 @@ class _SleepLogSheetState extends ConsumerState<SleepLogSheet> {
           borderRadius: BorderRadius.circular(MirrorRadius.sm),
           border: Border.all(color: MirrorColors.divider, width: 0.5),
         ),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text('${_s.sleepDuration}   ', style: MirrorText.body),
-          Text(_durationStr, style: MirrorText.displayMd),
-        ]),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('${_s.sleepDuration}   ', style: MirrorText.body),
+            Text(_durationStr, style: MirrorText.displayMd),
+          ],
+        ),
       ),
     ]);
   }

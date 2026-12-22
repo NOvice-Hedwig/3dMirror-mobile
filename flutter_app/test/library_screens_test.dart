@@ -44,11 +44,9 @@ Widget _app(Widget home, String lang, double textScale) => ProviderScope(
   ),
 );
 
-void _pixel8(WidgetTester tester, {bool wide = false}) {
-  // The Pixel 8 emulator: 411 x 914 logical. [wide]: the 1200 x 3000 window of
-  // log_values_test, for English workout types beyond the overflowing chip row.
-  tester.view.physicalSize = wide ? const Size(1200, 3000) : const Size(1080, 2400);
-  tester.view.devicePixelRatio = wide ? 1.0 : 2.625;
+void _pixel8(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 2.625;   // the Pixel 8 emulator: 411 x 914 logical
   addTearDown(tester.view.reset);
 }
 
@@ -60,8 +58,8 @@ Future<void> pumpLibrary(WidgetTester tester, String lang, {double textScale = 1
 }
 
 Future<void> openSheet(WidgetTester tester, Widget sheet, String lang,
-    {double textScale = 1, bool wide = false}) async {
-  _pixel8(tester, wide: wide);
+    {double textScale = 1}) async {
+  _pixel8(tester);
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(_app(Scaffold(body: Builder(builder: (context) => TextButton(
     onPressed: () => showModalBottomSheet<void>(
@@ -100,12 +98,13 @@ Future<List<String>> layoutErrors(Future<void> Function() body) async {
       .toList();
 }
 
-/// Opens [sheet], ignoring layout errors while it opens: on a phone-width screen in English
-/// the log sheets' chip rows already overflow (found 2026-12-22, not fixed here). Tests
-/// then check only the errors after the sheet is open.
-Future<void> openQuiet(WidgetTester tester, Widget sheet, String lang,
-        {double textScale = 1, bool wide = false}) =>
-    layoutErrors(() => openSheet(tester, sheet, lang, textScale: textScale, wide: wide));
+/// Opens [sheet] and checks that nothing overflows while it opens.
+Future<void> openChecked(WidgetTester tester, Widget sheet, String lang,
+    {double textScale = 1}) async {
+  final errors = await layoutErrors(
+      () => openSheet(tester, sheet, lang, textScale: textScale));
+  expect(errors, isEmpty, reason: '$lang, font scale $textScale');
+}
 
 /// Enters [text] into the TextField labelled [label], scrolling it into view first.
 Future<void> enter(WidgetTester tester, String label, String text) async {
@@ -197,7 +196,7 @@ void main() {
 
   group('workout sheet: exercise picker', () {
     Future<void> open(WidgetTester tester, String lang, {double textScale = 1}) =>
-        openQuiet(tester, const WorkoutLogSheet(), lang, textScale: textScale);
+        openChecked(tester, const WorkoutLogSheet(), lang, textScale: textScale);
 
     Future<void> pickGroup(WidgetTester tester, String type, String group) async {
       await tester.tap(find.text(type));
@@ -262,7 +261,7 @@ void main() {
   group('diet sheet: food search', () {
     testWidgets('English names; choosing one fills the name in English and saves 鸡胸肉',
         (tester) async {
-      await openQuiet(tester, const DietLogSheet(), 'en');
+      await openChecked(tester, const DietLogSheet(), 'en');
       await enter(tester, 'Search food', 'chicken');
       expect(find.text('Chicken breast'), findsOneWidget);
       expect(find.text('Fried chicken breast'), findsOneWidget);
@@ -283,7 +282,7 @@ void main() {
 
     testWidgets('in Chinese, an English query finds the food and saves its Chinese name',
         (tester) async {
-      await openQuiet(tester, const DietLogSheet(), 'zh');
+      await openChecked(tester, const DietLogSheet(), 'zh');
       await enter(tester, '搜索食物', 'banana');
       await tester.tap(find.text('香蕉'));
       await tester.pumpAndSettle();
@@ -298,7 +297,7 @@ void main() {
       for (final (typed, stored) in [('  banana ', '香蕉'), ('BEEF (LEAN)', '牛肉（瘦）'),
                                      ('Chicken breast, grilled', 'Chicken breast, grilled')]) {
         requests.clear();
-        await openQuiet(tester, const DietLogSheet(), 'en');
+        await openChecked(tester, const DietLogSheet(), 'en');
         await tester.tap(find.text('Manual'));
         await tester.pumpAndSettle();
         await enter(tester, 'Food name', typed);
@@ -311,7 +310,7 @@ void main() {
 
     testWidgets('a chosen food whose name is then edited saves the edited name',
         (tester) async {
-      await openQuiet(tester, const DietLogSheet(), 'en');
+      await openChecked(tester, const DietLogSheet(), 'en');
       await enter(tester, 'Search food', 'salmon');
       await tester.tap(find.text('Salmon'));
       await tester.pumpAndSettle();
@@ -325,7 +324,7 @@ void main() {
 
     testWidgets('no overflow in the results at font scale 2.0', (tester) async {
       for (final lang in ['en', 'zh']) {
-        await openQuiet(tester, const DietLogSheet(), lang, textScale: 2);
+        await openChecked(tester, const DietLogSheet(), lang, textScale: 2);
         final errors = await layoutErrors(() async {
           await enter(tester, lang == 'en' ? 'Search food' : '搜索食物', 'dumplings');
           final name = find.text(lang == 'en' ? 'Pork & cabbage dumplings' : '饺子（猪肉白菜）');
@@ -341,10 +340,8 @@ void main() {
   group('workout sheet: suggestion under "Other"', () {
     const suggestion = ValueKey('workout-other-suggestion');
 
-    // In English on a phone-width screen the type chip row overflows and "Other" is off
-    // the screen (found 2026-12-22, not fixed here), so English uses the wide window.
     Future<void> typeOther(WidgetTester tester, String lang, String typed) async {
-      await openQuiet(tester, const WorkoutLogSheet(), lang, wide: lang == 'en');
+      await openChecked(tester, const WorkoutLogSheet(), lang);
       // The type chip comes first; the cardio sub-types also have an "Other" chip.
       await tester.tap(find.text(lang == 'en' ? 'Other' : '其他').first);
       await tester.pumpAndSettle();
@@ -394,8 +391,7 @@ void main() {
 
     testWidgets('no overflow at font scale 2.0', (tester) async {
       for (final lang in ['en', 'zh']) {
-        await openQuiet(tester, const WorkoutLogSheet(), lang, textScale: 2,
-            wide: lang == 'en');
+        await openChecked(tester, const WorkoutLogSheet(), lang, textScale: 2);
         final errors = await layoutErrors(() async {
           final other = find.text(lang == 'en' ? 'Other' : '其他').first;
           await tester.ensureVisible(other);

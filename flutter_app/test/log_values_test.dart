@@ -182,8 +182,8 @@ void main() {
     });
 
     Future<void> openSheet(WidgetTester tester, Widget sheet) async {
-      tester.view.physicalSize = const Size(1200, 3000);
-      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;   // the Pixel 8 emulator: 411 x 914 logical
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(child: MaterialApp(
         locale: const Locale('en'),

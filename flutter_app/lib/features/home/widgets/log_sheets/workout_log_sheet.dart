@@ -222,15 +222,13 @@ class _WorkoutLogSheetState extends ConsumerState<WorkoutLogSheet> {
       children: [
         Text(_s.workoutTypeSelect, style: MirrorText.overline),
         const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: WorkoutLogType.all.map((t) => MirrorChip(
-              label:    workoutTypeLabel(_s, t),
-              selected: _type == t,
-              onTap:    () => _switchType(t),
-            )).toList(),
-          ),
+        Wrap(
+          runSpacing: 8,
+          children: WorkoutLogType.all.map((t) => MirrorChip(
+            label:    workoutTypeLabel(_s, t),
+            selected: _type == t,
+            onTap:    () => _switchType(t),
+          )).toList(),
         ),
       ],
     );
@@ -390,7 +388,7 @@ class _WorkoutLogSheetState extends ConsumerState<WorkoutLogSheet> {
       // 强度
       Text(_s.logIntensityTitle, style: MirrorText.overline),
       const SizedBox(height: 10),
-      Row(children: intensities.map<Widget>((item) => MirrorChip(
+      Wrap(runSpacing: 8, children: intensities.map<Widget>((item) => MirrorChip(
         label: item.$1, selected: _intensity == item.$2,
         onTap: () => setState(() => _intensity = item.$2),
       )).toList()),
@@ -398,8 +396,7 @@ class _WorkoutLogSheetState extends ConsumerState<WorkoutLogSheet> {
 
       // 附加负重
       Row(children: [
-        Text(_s.workoutWithWeight, style: MirrorText.body),
-        const Spacer(),
+        Expanded(child: Text(_s.workoutWithWeight, style: MirrorText.body)),
         Switch(
           value: _withWeight,
           activeThumbColor: MirrorColors.text1,
@@ -484,30 +481,41 @@ class _WorkoutLogSheetState extends ConsumerState<WorkoutLogSheet> {
           ),
         ])
       else
-        Row(children: [
-          Text(_s.workoutEstimatedBurn, style: MirrorText.body),
-          const Spacer(),
-          Text('$_estimatedCalories', style: MirrorText.displayMd),
-          const SizedBox(width: 4),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 3),
-            child: Text(' kcal', style: MirrorText.unitLg),
-          ),
-          const SizedBox(width: 12),
-          GestureDetector(
-            onTap: () => setState(() {
-              _calorieEditCtrl.text =
-                  (_manualCalories ?? _estimatedCalories).toString();
-              _showCalorieEditor = true;
-            }),
-            child: Text(_s.editBtn,
-                style: MirrorText.caption.copyWith(
-                  color: MirrorColors.text2,
-                  decoration: TextDecoration.underline,
-                  decorationColor: MirrorColors.text2,
-                )),
-          ),
-        ]),
+        // The label on the left, the number and Edit on the right; on a narrow screen or
+        // with large text they move to the next line, and Edit below the number.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.end,
+          runSpacing: 4,
+          children: [
+            Text(_s.workoutEstimatedBurn, style: MirrorText.body),
+            Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: 12, children: [
+              Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                Text('$_estimatedCalories', style: MirrorText.displayMd),
+                const SizedBox(width: 4),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(' kcal', style: MirrorText.unitLg),
+                ),
+              ]),
+              GestureDetector(
+                onTap: () => setState(() {
+                  _calorieEditCtrl.text =
+                      (_manualCalories ?? _estimatedCalories).toString();
+                  _showCalorieEditor = true;
+                }),
+                child: Text(_s.editBtn,
+                    style: MirrorText.caption.copyWith(
+                      color: MirrorColors.text2,
+                      decoration: TextDecoration.underline,
+                      decorationColor: MirrorColors.text2,
+                    )),
+              ),
+            ]),
+          ],
+        ),
     ]);
   }
 }

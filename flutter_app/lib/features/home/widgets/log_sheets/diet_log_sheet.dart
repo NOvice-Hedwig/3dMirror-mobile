@@ -171,7 +171,7 @@ class _DietLogSheetState extends ConsumerState<DietLogSheet> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(_s.dietMealTypeTitle, style: MirrorText.overline),
       const SizedBox(height: 12),
-      Row(children: MealValue.all.map((m) => MirrorChip(
+      Wrap(runSpacing: 8, children: MealValue.all.map((m) => MirrorChip(
         label: mealLabel(_s, m), selected: _meal == m,
         onTap: () => setState(() => _meal = m),
       )).toList()),
@@ -182,7 +182,7 @@ class _DietLogSheetState extends ConsumerState<DietLogSheet> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(_s.dietEntryMethodTitle, style: MirrorText.overline),
       const SizedBox(height: 12),
-      Row(children: [
+      Wrap(runSpacing: 8, children: [
         MirrorChip(
           label: _s.dietMethodSearch, selected: _method == 'search',
           onTap: () => setState(() => _method = 'search'),

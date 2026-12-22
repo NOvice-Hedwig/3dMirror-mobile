@@ -173,14 +173,13 @@ class _HealthLogSheetState extends ConsumerState<HealthLogSheet> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Text(_s.healthPeriodTitle, style: MirrorText.overline),
-        const Spacer(),
+        Expanded(child: Text(_s.healthPeriodTitle, style: MirrorText.overline)),
         Text(_s.logOptional, style: MirrorText.caption),
       ]),
       const SizedBox(height: 16),
 
       // 相位选择
-      Row(children: phases.map<Widget>((item) => MirrorChip(
+      Wrap(runSpacing: 8, children: phases.map<Widget>((item) => MirrorChip(
         label: item.$1,
         selected: _periodPhase == item.$2,
         onTap: () => setState(() =>
@@ -203,7 +202,7 @@ class _HealthLogSheetState extends ConsumerState<HealthLogSheet> {
         const SizedBox(height: 20),
         Text(_s.logIntensityTitle, style: MirrorText.overline),
         const SizedBox(height: 10),
-        Row(children: intensityLabels.map<Widget>((item) => MirrorChip(
+        Wrap(runSpacing: 8, children: intensityLabels.map<Widget>((item) => MirrorChip(
           label: item.$1,
           selected: _intensity == item.$2,
           onTap: () => setState(() => _intensity = item.$2),
