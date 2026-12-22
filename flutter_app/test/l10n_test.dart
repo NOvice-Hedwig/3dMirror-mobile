@@ -58,6 +58,7 @@ const migratedFiles = [
   'lib/services/api/supplement_api.dart',
   // exercise and food libraries (batch 6, 2026-12-22)
   'lib/features/home/widgets/log_sheets/workout_log_sheet.dart',
+  'lib/features/home/widgets/log_sheets/diet_log_sheet.dart',
 ];
 
 Map<String, dynamic> readArb(String lang) =>

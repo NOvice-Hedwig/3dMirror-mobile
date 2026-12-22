@@ -57,7 +57,7 @@ class _DietLogSheetState extends ConsumerState<DietLogSheet> {
 
   void _onFoodSelected(FoodItem food) {
     _selectedFood = food;
-    _nameCtrl.text = food.name;
+    _nameCtrl.text = foodLabel(_s, food.name);
     final g = double.tryParse(_gramsCtrl.text);
     if (g != null && g > 0) {
       _caloriesCtrl.text = food.kcalFor(g).toStringAsFixed(0);
@@ -108,7 +108,8 @@ class _DietLogSheetState extends ConsumerState<DietLogSheet> {
       userId:      '',
       loggedAt:    DateTime.now(),
       meal:        _meal,
-      foodName:    _nameCtrl.text.trim(),
+      // A library food's label in either language stores its Chinese name (§6 "i18n").
+      foodName:    foodPresetFor(_nameCtrl.text) ?? _nameCtrl.text.trim(),
       grams:       double.tryParse(_gramsCtrl.text),
       calories:    double.parse(_caloriesCtrl.text),
       proteinG:    double.tryParse(_proteinCtrl.text),
@@ -253,7 +254,7 @@ class _DietLogSheetState extends ConsumerState<DietLogSheet> {
                 Expanded(child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(food.name, style: MirrorText.body),
+                    Text(foodLabel(_s, food.name), style: MirrorText.body),
                     Text('${food.per100gKcal.toStringAsFixed(0)} kcal / 100g',
                         style: MirrorText.caption),
                   ],

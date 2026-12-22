@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mirror_3d/core/l10n/app_localizations.dart';
 import 'package:mirror_3d/features/coach/exercise_library_screen.dart';
+import 'package:mirror_3d/features/home/widgets/log_sheets/diet_log_sheet.dart';
 import 'package:mirror_3d/features/home/widgets/log_sheets/workout_log_sheet.dart';
 import 'package:mirror_3d/services/api/api_http.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,6 +97,25 @@ Future<List<String>> layoutErrors(Future<void> Function() body) async {
       .toList();
 }
 
+/// Opens [sheet], ignoring layout errors while it opens: on a phone-width screen in English
+/// the log sheets' chip rows already overflow (found 2026-12-22, not fixed here). Tests
+/// then check only the errors after the sheet is open.
+Future<void> openQuiet(WidgetTester tester, Widget sheet, String lang,
+        {double textScale = 1}) =>
+    layoutErrors(() => openSheet(tester, sheet, lang, textScale: textScale));
+
+/// Enters [text] into the TextField labelled [label], scrolling it into view first.
+Future<void> enter(WidgetTester tester, String label, String text) async {
+  final field = find.widgetWithText(TextField, label);
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.enterText(field, text);
+  await tester.pumpAndSettle();
+}
+
+String fieldText(WidgetTester tester, String label) =>
+    tester.widget<TextField>(find.widgetWithText(TextField, label)).controller!.text;
+
 /// The muscle-group chip (the same words appear as each exercise's group label).
 Finder chip(String label) => find.descendant(
     of: find.byType(SingleChildScrollView), matching: find.text(label)).first;
@@ -173,12 +193,8 @@ void main() {
   });
 
   group('workout sheet: exercise picker', () {
-    // On a phone-width screen in English the sheet's chip rows (type, cardio type,
-    // intensity) already overflow when it opens (found 2026-12-22, not fixed here). These
-    // tests check the exercise picker: only errors after the sheet is open count.
     Future<void> open(WidgetTester tester, String lang, {double textScale = 1}) =>
-        layoutErrors(() => openSheet(tester, const WorkoutLogSheet(), lang,
-            textScale: textScale));
+        openQuiet(tester, const WorkoutLogSheet(), lang, textScale: textScale);
 
     Future<void> pickGroup(WidgetTester tester, String type, String group) async {
       await tester.tap(find.text(type));
@@ -237,6 +253,85 @@ void main() {
       });
       expect(errors, isEmpty);
       expect(find.text('Overhead dumbbell extension'), findsOneWidget);
+    });
+  });
+
+  group('diet sheet: food search', () {
+    testWidgets('English names; choosing one fills the name in English and saves 鸡胸肉',
+        (tester) async {
+      await openQuiet(tester, const DietLogSheet(), 'en');
+      await enter(tester, 'Search food', 'chicken');
+      expect(find.text('Chicken breast'), findsOneWidget);
+      expect(find.text('Fried chicken breast'), findsOneWidget);
+      expect(find.text('鸡胸肉'), findsNothing);
+      expect(find.text('165 kcal / 100g'), findsOneWidget);
+
+      await tester.tap(find.text('Chicken breast'));
+      await tester.pumpAndSettle();
+      expect(fieldText(tester, 'Food name'), 'Chicken breast');
+      await enter(tester, 'Grams', '200');
+      expect(fieldText(tester, 'Calories *'), '330');
+
+      final body = await saveAndCapture(tester, '/logs/diet');
+      expect(body['food_name'], '鸡胸肉');
+      expect(body['entry_method'], 'search');
+      expect(body['calories'], 330);
+    });
+
+    testWidgets('in Chinese, an English query finds the food and saves its Chinese name',
+        (tester) async {
+      await openQuiet(tester, const DietLogSheet(), 'zh');
+      await enter(tester, '搜索食物', 'banana');
+      await tester.tap(find.text('香蕉'));
+      await tester.pumpAndSettle();
+      expect(fieldText(tester, '食物名称'), '香蕉');
+      await enter(tester, '卡路里 *', '90');
+      final body = await saveAndCapture(tester, '/logs/diet');
+      expect(body['food_name'], '香蕉');
+    });
+
+    testWidgets('typed by hand: a food label saves the Chinese name, anything else as typed',
+        (tester) async {
+      for (final (typed, stored) in [('  banana ', '香蕉'), ('BEEF (LEAN)', '牛肉（瘦）'),
+                                     ('Chicken breast, grilled', 'Chicken breast, grilled')]) {
+        requests.clear();
+        await openQuiet(tester, const DietLogSheet(), 'en');
+        await tester.tap(find.text('Manual'));
+        await tester.pumpAndSettle();
+        await enter(tester, 'Food name', typed);
+        await enter(tester, 'Calories *', '100');
+        final body = await saveAndCapture(tester, '/logs/diet');
+        expect(body['food_name'], stored, reason: typed);
+        expect(body['entry_method'], 'manual');
+      }
+    });
+
+    testWidgets('a chosen food whose name is then edited saves the edited name',
+        (tester) async {
+      await openQuiet(tester, const DietLogSheet(), 'en');
+      await enter(tester, 'Search food', 'salmon');
+      await tester.tap(find.text('Salmon'));
+      await tester.pumpAndSettle();
+      await enter(tester, 'Food name', 'Salmon sashimi');
+      await enter(tester, 'Grams', '100');
+      final body = await saveAndCapture(tester, '/logs/diet');
+      expect(body['food_name'], 'Salmon sashimi');
+      expect(body['entry_method'], 'search');
+      expect(body['calories'], 208);
+    });
+
+    testWidgets('no overflow in the results at font scale 2.0', (tester) async {
+      for (final lang in ['en', 'zh']) {
+        await openQuiet(tester, const DietLogSheet(), lang, textScale: 2);
+        final errors = await layoutErrors(() async {
+          await enter(tester, lang == 'en' ? 'Search food' : '搜索食物', 'dumplings');
+          final name = find.text(lang == 'en' ? 'Pork & cabbage dumplings' : '饺子（猪肉白菜）');
+          expect(name, findsOneWidget, reason: lang);
+          await tester.tap(name);
+          await tester.pumpAndSettle();
+        });
+        expect(errors, isEmpty, reason: lang);
+      }
     });
   });
 }
