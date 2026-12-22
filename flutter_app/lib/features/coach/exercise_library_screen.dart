@@ -112,10 +112,10 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(ex.name, style: MirrorText.body.copyWith(
+                        Text(exerciseLabel(_s, ex.name), style: MirrorText.body.copyWith(
                             color: MirrorColors.text1)),
                         const SizedBox(height: 2),
-                        Text(ex.equipment, style: MirrorText.caption),
+                        Text(equipmentLabel(_s, ex.equipment), style: MirrorText.caption),
                       ],
                     ),
                   ),

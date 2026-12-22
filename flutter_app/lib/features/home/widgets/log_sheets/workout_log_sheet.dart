@@ -291,7 +291,7 @@ class _WorkoutLogSheetState extends ConsumerState<WorkoutLogSheet> {
         _buildExerciseList(),
         if (_selectedExercise != null) ...[
           const SizedBox(height: 8),
-          Text(_selectedExercise!, style: MirrorText.body.copyWith(
+          Text(exerciseLabel(_s, _selectedExercise!), style: MirrorText.body.copyWith(
               color: MirrorColors.text1, fontWeight: FontWeight.w500)),
         ],
       ],
@@ -316,8 +316,8 @@ class _WorkoutLogSheetState extends ConsumerState<WorkoutLogSheet> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(children: [
-                Expanded(child: Text(e.name, style: MirrorText.body)),
-                Text(e.equipment, style: MirrorText.caption),
+                Expanded(child: Text(exerciseLabel(_s, e.name), style: MirrorText.body)),
+                Text(equipmentLabel(_s, e.equipment), style: MirrorText.caption),
               ]),
             ),
             if (!isLast) Container(height: 0.5, color: MirrorColors.divider),

@@ -221,8 +221,8 @@ void main() {
       await tester.tap(find.descendant(
           of: find.byType(SingleChildScrollView), matching: find.text('Back')));
       await tester.pumpAndSettle();
-      expect(find.text('引体向上'), findsOneWidget);    // a back exercise (names stay Chinese)
-      expect(find.text('卧推'), findsNothing);          // a chest exercise is filtered out
+      expect(find.text('Pull-up'), findsOneWidget);       // a back exercise, in English (§8.2 #9)
+      expect(find.text('Bench press'), findsNothing);     // a chest exercise is filtered out
       expect(tester.takeException(), isNull);
     });
 
