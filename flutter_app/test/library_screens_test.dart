@@ -80,9 +80,7 @@ Future<Map<String, dynamic>> saveAndCapture(WidgetTester tester, String path) as
   return json.decode(req.body) as Map<String, dynamic>;
 }
 
-/// Layout errors reported while [body] runs, except one that is already there before this
-/// change: at font scale 2.0 in English the masthead's Back link overflows next to the
-/// centred LIBRARY title (found 2026-12-22, not fixed here).
+/// Layout errors reported while [body] runs.
 Future<List<String>> layoutErrors(Future<void> Function() body) async {
   final errors = <String>[];
   final old = FlutterError.onError;
@@ -93,9 +91,7 @@ Future<List<String>> layoutErrors(Future<void> Function() body) async {
   } finally {
     FlutterError.onError = old;
   }
-  return errors
-      .where((e) => !e.contains('GestureDetector ← Align ← Expanded ← Row ← Padding ← Column'))
-      .toList();
+  return errors;
 }
 
 /// Opens [sheet] and checks that nothing overflows while it opens.
@@ -174,6 +170,24 @@ void main() {
       expect(find.text('深蹲'), findsOneWidget);
       expect(find.text('相扑深蹲'), findsOneWidget);
       expect(find.text('卧推'), findsNothing);
+    });
+
+    testWidgets('the Back link fits next to the centred title at font scale 2.0',
+        (tester) async {
+      for (final lang in ['en', 'zh']) {
+        final errors = await layoutErrors(() => pumpLibrary(tester, lang, textScale: 2));
+        expect(errors, isEmpty, reason: lang);
+        final title = tester.getRect(find.text('LIBRARY'));
+        final link = find.ancestor(
+            of: find.byIcon(Icons.arrow_back_ios_new_rounded), matching: find.byType(Row)).first;
+        final back = tester.getRect(link);
+        expect(back.left, greaterThanOrEqualTo(0), reason: lang);
+        expect(back.right, lessThanOrEqualTo(title.left), reason: lang);
+        final screenWidth = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+        expect(title.center.dx, closeTo(screenWidth / 2, 0.5), reason: lang);
+        expect(find.descendant(of: link, matching: find.text(lang == 'en' ? 'Back' : '返回')),
+            findsOneWidget);
+      }
     });
 
     testWidgets('no overflow in the list at font scale 2.0 with the longest names',

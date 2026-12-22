@@ -141,13 +141,19 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
                 alignment: Alignment.centerLeft,
                 child: GestureDetector(
                   onTap: () => context.pop(),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.arrow_back_ios_new_rounded,
-                        size: 13, color: MirrorColors.text3),
-                    const SizedBox(width: 4),
-                    Text(_s.btnBack, style: MirrorText.bodyS.copyWith(
-                        color: MirrorColors.text3)),
-                  ]),
+                  // Shrinks to fit its half of the row with large text, so the title stays
+                  // centred and nothing overflows.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.arrow_back_ios_new_rounded,
+                          size: 13, color: MirrorColors.text3),
+                      const SizedBox(width: 4),
+                      Text(_s.btnBack, style: MirrorText.bodyS.copyWith(
+                          color: MirrorColors.text3)),
+                    ]),
+                  ),
                 ),
               ),
             ),
