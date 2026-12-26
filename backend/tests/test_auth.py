@@ -38,22 +38,26 @@ async def test_health():
     assert r.json()["status"] == "ok"
 
 
+# The router imports send_*_otp by name, so patch them in auth.router, where they are called.
 @pytest.mark.asyncio
 async def test_phone_send_called(mock_db):
     from main import app
-    with patch("auth.service.send_sms_otp", new=AsyncMock(return_value="123456")):
+    with patch("auth.router.send_sms_otp", new=AsyncMock(return_value="123456")) as send:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
             r = await c.post("/auth/phone/send", json={"phone": "+8613800138000"})
     assert r.status_code == 200
+    send.assert_awaited_once()
+    assert send.await_args.args[0].e164 == "+8613800138000"
 
 
 @pytest.mark.asyncio
 async def test_email_send_called(mock_db):
     from main import app
-    with patch("auth.service.send_email_otp", new=AsyncMock(return_value="654321")):
+    with patch("auth.router.send_email_otp", new=AsyncMock(return_value="654321")) as send:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
             r = await c.post("/auth/email/send", json={"email": "test@example.com"})
     assert r.status_code == 200
+    send.assert_awaited_once_with("test@example.com")
 
 
 @pytest.mark.asyncio
