@@ -154,6 +154,8 @@ class MirrorChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
+      // The trailing gap is part of the chip, not dead space between chips.
+      behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: EdgeInsets.only(right: trailingPad),
         child: AnimatedDefaultTextStyle(
