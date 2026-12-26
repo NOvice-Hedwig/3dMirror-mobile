@@ -266,12 +266,78 @@ void main() {
       // §8.2 #20: the big day count keeps room for its descenders above the caption.
       expect(spaceBelowBaselineMinusDescent(tester, find.text('15'), MirrorText.displayHero),
           greaterThanOrEqualTo(-0.5));
-      expect(find.text('METRIC'), findsOneWidget);
+      expect(find.text('NOW'), findsOneWidget);   // in both table layouts (§8.2 #26)
       expect(find.text('Weight'), findsOneWidget);
       await tester.tap(find.text("Give up this month's challenge"));
       await tester.pumpAndSettle();
       expect(find.text('Give up the challenge?'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    /// True when the Text matched by [f] is laid out on a single line.
+    bool oneLine(WidgetTester tester, Finder f) {
+      final text = tester.widget<Text>(f);
+      final single = TextPainter(
+        text: TextSpan(text: text.data, style: DefaultTextStyle.of(tester.element(f)).style
+            .merge(text.style)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(tester.element(f)),
+        maxLines: 1,
+      )..layout();
+      return tester.getSize(f).height <= single.height + 0.5;
+    }
+
+    // The test font draws every glyph 1 em wide, about twice as wide as the app's Outfit, so
+    // font scale 0.5 here is roughly the default size on a phone, where the table is one row
+    // per metric. At 1.0 and 2.0 the test font only fits the stacked layout.
+    for (final scale in [0.5, 1.0, 2.0]) {
+      for (final lang in ['en', 'zh']) {
+        testWidgets('challenge metric table: values and headers on one line, no overlap '
+            '($lang, font scale $scale, §8.2 #26)', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          // The widest values the table shows: three digits, and a signed difference.
+          respond = (_) => jsonResponse({
+            'goal': {'goal_type': 'combined', 'target_weight_kg': 58.0, 'target_body_fat': 20.0,
+                     'target_waist_cm': 80.0, 'start_date': '2026-11-01', 'end_date': '2026-12-01'},
+            'current_weight': 100.0, 'current_body_fat': 25.0, 'current_waist': 100.0,
+            'progress_pct': 10.0, 'days_remaining': 15, 'is_completed': false,
+            'discount_eligible': false,
+          });
+          await pumpScreen(tester, const ChallengeScreen(), lang);
+          expect(tester.takeException(), isNull);
+
+          final s = lang == 'en' ? en : zh;
+          for (final header in [s.challengeColCurrent, s.challengeColTarget, s.challengeColDelta]) {
+            expect(oneLine(tester, find.text(header)), isTrue, reason: header);
+          }
+          final rows = [
+            (s.labelWeight, '100.0 kg', '58.0 kg', '+42.0 kg'),
+            (s.labelBodyFat, '25.0 %', '20.0 %', '+5.0 %'),
+            (s.labelWaist, '100.0 cm', '80.0 cm', '+20.0 cm'),
+          ];
+          for (final (label, now, target, diff) in rows) {
+            final values = [now, target, diff].map(find.text).toList();
+            for (final v in values) {
+              expect(v, findsOneWidget);
+              expect(oneLine(tester, v), isTrue, reason: '$label $v');
+            }
+            final rects = values.map(tester.getRect).toList();
+            expect(rects[0].right, lessThanOrEqualTo(rects[1].left), reason: label);
+            expect(rects[1].right, lessThanOrEqualTo(rects[2].left), reason: label);
+            final labelRect = tester.getRect(find.text(label));
+            if (scale == 0.5) {
+              // Unchanged at the default size: the label shares a row with its values.
+              expect(find.text(s.challengeColMetric), findsOneWidget);
+              expect(labelRect.center.dy, closeTo(rects[0].center.dy, 1), reason: label);
+              expect(labelRect.right, lessThanOrEqualTo(rects[0].left), reason: label);
+            } else if (scale == 2.0) {
+              // Large text: the label above its values.
+              expect(labelRect.bottom, lessThanOrEqualTo(rects[0].top), reason: label);
+            }
+          }
+        });
+      }
+    }
   });
 }

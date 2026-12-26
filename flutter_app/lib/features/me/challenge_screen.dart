@@ -533,49 +533,128 @@ class _GoalMetricGrid extends StatelessWidget {
       return Text(s.challengeNoData, style: MirrorText.caption);
     }
 
-    return Column(
-      children: [
-        // Header
-        Row(children: [
-          Expanded(child: Text(s.challengeColMetric, style: MirrorText.overline)),
-          SizedBox(width: 72,
-              child: Text(s.challengeColCurrent, style: MirrorText.overline,
-                  textAlign: TextAlign.end)),
-          SizedBox(width: 72,
-              child: Text(s.challengeColTarget, style: MirrorText.overline,
-                  textAlign: TextAlign.end)),
-          SizedBox(width: 64,
-              child: Text(s.challengeColDelta, style: MirrorText.overline,
-                  textAlign: TextAlign.end)),
-        ]),
-        const SizedBox(height: 12),
-        ...rows.map((r) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Row(children: [
-            Expanded(child: Text(r.label,
-                style: MirrorText.bodyS.copyWith(color: MirrorColors.text2))),
-            SizedBox(width: 72,
-                child: Text('${r.current.toStringAsFixed(1)} ${r.unit}',
-                    style: MirrorText.bodyS.copyWith(color: MirrorColors.text1),
-                    textAlign: TextAlign.end)),
-            SizedBox(width: 72,
-                child: Text('${r.target.toStringAsFixed(1)} ${r.unit}',
-                    style: MirrorText.bodyS.copyWith(color: MirrorColors.text3),
-                    textAlign: TextAlign.end)),
-            SizedBox(width: 64,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: DeltaText(
-                    delta: r.current - r.target,
-                    unit:  r.unit,
-                  ),
-                )),
+    final labelStyle   = MirrorText.bodyS.copyWith(color: MirrorColors.text2);
+    final currentStyle = MirrorText.bodyS.copyWith(color: MirrorColors.text1);
+    final targetStyle  = MirrorText.bodyS.copyWith(color: MirrorColors.text3);
+    String current(_MetricRow r) => '${r.current.toStringAsFixed(1)} ${r.unit}';
+    String target(_MetricRow r)  => '${r.target.toStringAsFixed(1)} ${r.unit}';
+    // The same text DeltaText shows, for measuring only.
+    String delta(_MetricRow r) {
+      final d = r.current - r.target;
+      return d == 0 ? '—' : '${d > 0 ? '+' : ''}${d.toStringAsFixed(1)} ${r.unit}';
+    }
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final scaler = MediaQuery.textScalerOf(context);
+      double widest(Iterable<String> texts, TextStyle style) {
+        var w = 0.0;
+        for (final t in texts) {
+          final p = TextPainter(text: TextSpan(text: t, style: style),
+              textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
+          w = math.max(w, p.width);
+          p.dispose();
+        }
+        return w;
+      }
+
+      // One row per metric when every header and value fits its column (the default text
+      // size on a phone); with large text, the label above three equal value columns (§8.2 #26).
+      final oneRow =
+          widest([s.challengeColCurrent], MirrorText.overline) <= _kNowW &&
+          widest(rows.map(current), currentStyle) <= _kNowW &&
+          widest([s.challengeColTarget], MirrorText.overline) <= _kTargetW &&
+          widest(rows.map(target), targetStyle) <= _kTargetW &&
+          widest([s.challengeColDelta], MirrorText.overline) <= _kDeltaW &&
+          widest(rows.map(delta), MirrorText.bodyS) <= _kDeltaW &&
+          widest(rows.map((r) => r.label), labelStyle) <=
+              constraints.maxWidth - _kNowW - _kTargetW - _kDeltaW;
+
+      if (oneRow) {
+        return Column(
+          children: [
+            // Header
+            Row(children: [
+              Expanded(child: Text(s.challengeColMetric, style: MirrorText.overline)),
+              SizedBox(width: _kNowW,
+                  child: Text(s.challengeColCurrent, style: MirrorText.overline,
+                      textAlign: TextAlign.end)),
+              SizedBox(width: _kTargetW,
+                  child: Text(s.challengeColTarget, style: MirrorText.overline,
+                      textAlign: TextAlign.end)),
+              SizedBox(width: _kDeltaW,
+                  child: Text(s.challengeColDelta, style: MirrorText.overline,
+                      textAlign: TextAlign.end)),
+            ]),
+            const SizedBox(height: 12),
+            ...rows.map((r) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(children: [
+                Expanded(child: Text(r.label, style: labelStyle)),
+                SizedBox(width: _kNowW,
+                    child: Text(current(r), style: currentStyle, textAlign: TextAlign.end)),
+                SizedBox(width: _kTargetW,
+                    child: Text(target(r), style: targetStyle, textAlign: TextAlign.end)),
+                SizedBox(width: _kDeltaW,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: DeltaText(
+                        delta: r.current - r.target,
+                        unit:  r.unit,
+                      ),
+                    )),
+              ]),
+            )),
+          ],
+        );
+      }
+
+      // Three equal columns, right-aligned. A value that still doesn't fit (very large text)
+      // shrinks rather than wrapping onto a second line.
+      Widget cells(List<Widget> children) => Row(children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(width: 12),
+          Expanded(child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
+                child: children[i]),
+          )),
+        ],
+      ]);
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          cells([
+            Text(s.challengeColCurrent, style: MirrorText.overline),
+            Text(s.challengeColTarget, style: MirrorText.overline),
+            Text(s.challengeColDelta, style: MirrorText.overline),
           ]),
-        )),
-      ],
-    );
+          const SizedBox(height: 12),
+          ...rows.map((r) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(r.label, style: labelStyle),
+                const SizedBox(height: 4),
+                cells([
+                  Text(current(r), style: currentStyle),
+                  Text(target(r), style: targetStyle),
+                  DeltaText(delta: r.current - r.target, unit: r.unit),
+                ]),
+              ],
+            ),
+          )),
+        ],
+      );
+    });
   }
 }
+
+// Column widths of the one-row metric table.
+const _kNowW    = 72.0;
+const _kTargetW = 72.0;
+const _kDeltaW  = 64.0;
 
 class _MetricRow {
   final String label;
