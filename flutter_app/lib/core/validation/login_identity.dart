@@ -64,6 +64,7 @@ String dialCode(IsoCode iso) => PhoneNumber(isoCode: iso, nsn: '').countryCode;
 
 String countryNameZh(IsoCode iso) => kCountryNames[iso.name]?.zh ?? iso.name;
 String countryNameEn(IsoCode iso) => kCountryNames[iso.name]?.en ?? iso.name;
+String _countryPinyin(IsoCode iso) => kCountryNames[iso.name]?.pinyin ?? iso.name.toLowerCase();
 
 /// Name in the app language ('en' → English, anything else → Chinese) and in the other one.
 String countryName(IsoCode iso, String languageCode) =>
@@ -87,10 +88,20 @@ IsoCode defaultCountry([String? localeCountryCode]) {
 /// Countries matching [query] by Chinese name, English name, ISO code or dialing code
 /// ("86", "+86"). Best matches first: exact ISO code or the main country of an exact dialing
 /// code (e.g. +44 → United Kingdom before Guernsey), other countries sharing that code, then
-/// name prefix, dialing-code prefix, name substring.
-List<IsoCode> searchCountries(String query) {
-  final all = IsoCode.values.toList()
-    ..sort((a, b) => countryNameEn(a).compareTo(countryNameEn(b)));
+/// name prefix, dialing-code prefix, name substring. Within each of those, and for an empty
+/// query, countries are in the order of the app language ([languageCode] 'en' → English
+/// name, anything else → pinyin of the Chinese name).
+List<IsoCode> searchCountries(String query, {required String languageCode}) {
+  // Pinyin ties (none today) fall back to the English name, so the order is always defined.
+  int byName(IsoCode a, IsoCode b) {
+    if (languageCode != 'en') {
+      final c = _countryPinyin(a).compareTo(_countryPinyin(b));
+      if (c != 0) return c;
+    }
+    return countryNameEn(a).compareTo(countryNameEn(b));
+  }
+
+  final all = IsoCode.values.toList()..sort(byName);
   final q = query.trim().toLowerCase().replaceFirst(RegExp(r'^\+'), '');
   if (q.isEmpty) return all;
 
@@ -106,12 +117,10 @@ List<IsoCode> searchCountries(String query) {
     return -1;
   }
 
-  // List.sort isn't stable, so break rank ties by English name explicitly.
+  // List.sort isn't stable, so break rank ties by name explicitly.
   final ranked = [for (final iso in all) (iso, rank(iso))]
       .where((e) => e.$2 >= 0)
       .toList()
-    ..sort((a, b) => a.$2 != b.$2
-        ? a.$2.compareTo(b.$2)
-        : countryNameEn(a.$1).compareTo(countryNameEn(b.$1)));
+    ..sort((a, b) => a.$2 != b.$2 ? a.$2.compareTo(b.$2) : byName(a.$1, b.$1));
   return [for (final e in ranked) e.$1];
 }

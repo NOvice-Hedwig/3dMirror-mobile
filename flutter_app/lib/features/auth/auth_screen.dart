@@ -589,8 +589,8 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final results = searchCountries(_query);
     final lang = Localizations.localeOf(context).languageCode;
+    final results = searchCountries(_query, languageCode: lang);
     return SafeArea(
       child: SizedBox(
         height: MediaQuery.of(context).size.height * 0.85,

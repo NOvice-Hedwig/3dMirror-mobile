@@ -85,17 +85,34 @@ void main() {
       expect(kCountryNames['CN']!.pinyin, 'zhong guo');
     });
     test('search by Chinese name, English name, ISO code and dialing code', () {
-      expect(searchCountries('德国').first, IsoCode.DE);
-      expect(searchCountries('germany').first, IsoCode.DE);
-      expect(searchCountries('Japan').first, IsoCode.JP);
-      expect(searchCountries('jp').first, IsoCode.JP);
-      expect(searchCountries('+44').first, IsoCode.GB);
-      expect(searchCountries('86').first, IsoCode.CN);
+      expect(searchCountries('德国', languageCode: 'en').first, IsoCode.DE);
+      expect(searchCountries('germany', languageCode: 'en').first, IsoCode.DE);
+      expect(searchCountries('Japan', languageCode: 'en').first, IsoCode.JP);
+      expect(searchCountries('jp', languageCode: 'en').first, IsoCode.JP);
+      expect(searchCountries('+44', languageCode: 'en').first, IsoCode.GB);
+      expect(searchCountries('86', languageCode: 'en').first, IsoCode.CN);
       // "+1" is shared: US, Canada and several Caribbean countries
-      expect(searchCountries('+1').first, IsoCode.US);              // main country of +1
-      expect(searchCountries('+1').take(30), contains(IsoCode.CA));
-      expect(searchCountries('zzzz'), isEmpty);
-      expect(searchCountries('').length, IsoCode.values.length);
+      expect(searchCountries('+1', languageCode: 'en').first, IsoCode.US);              // main country of +1
+      expect(searchCountries('+1', languageCode: 'en').take(30), contains(IsoCode.CA));
+      expect(searchCountries('zzzz', languageCode: 'en'), isEmpty);
+      expect(searchCountries('', languageCode: 'en').length, IsoCode.values.length);
+    });
+    test('in Chinese the list is in pinyin order; in English, by English name (§8.2 #10)', () {
+      String key(IsoCode c) => kCountryNames[c.name]!.pinyin;
+      final zh = searchCountries('', languageCode: 'zh');
+      expect(zh.indexOf(IsoCode.DE), lessThan(zh.indexOf(IsoCode.CN)));   // de guo, zhong guo
+      for (var i = 1; i < zh.length; i++) {
+        expect(key(zh[i - 1]).compareTo(key(zh[i])), lessThanOrEqualTo(0),
+            reason: '${kCountryNames[zh[i - 1].name]!.zh} before ${kCountryNames[zh[i].name]!.zh}');
+      }
+      final en = searchCountries('', languageCode: 'en');
+      expect(en.indexOf(IsoCode.CN), lessThan(en.indexOf(IsoCode.DE)));   // China, Germany
+      // Matches of the same rank too: names starting with 阿 in pinyin order, then the names
+      // that only contain it.
+      expect(searchCountries('阿', languageCode: 'zh').map((c) => kCountryNames[c.name]!.zh), [
+        '阿尔巴尼亚', '阿尔及利亚', '阿富汗', '阿根廷', '阿拉伯联合酋长国', '阿鲁巴', '阿曼',
+        '阿塞拜疆', '阿森松岛', '沙特阿拉伯', '瓦努阿图',
+      ]);
     });
     test('dialing codes and flags', () {
       expect(dialCode(IsoCode.CN), '86');
