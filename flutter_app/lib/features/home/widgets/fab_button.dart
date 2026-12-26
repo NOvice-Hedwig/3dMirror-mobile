@@ -33,9 +33,11 @@ const _kItems = [
 
 // ── 扇形角度（顺时针，以12点方向为0°，负数 = 向左）─────────────────────────────
 // -90°=纯左, -60°/−30°=左上, 0°=正上, +30°=右上
-// 屏幕右边缘 clamp 由 _FanOverlay 处理。
+// When a button would cross the screen edge, _FanOverlay moves the whole fan sideways.
 const _kAngles = [-72.0, -36.0, 0.0, 36.0, 72.0];
 const _kRadius = 110.0;
+const _kCircle = 48.0;   // fan button circle diameter
+const _kMargin = 8.0;    // minimum space between a button and the screen edge
 
 // ─────────────────────────────────────────────────────────────────────────────
 class HomeFABButton extends StatefulWidget {
@@ -206,6 +208,28 @@ class _FanOverlayState extends State<_FanOverlay> {
   @override
   Widget build(BuildContext context) {
     final screenW = MediaQuery.of(context).size.width;
+    final scaler  = MediaQuery.textScalerOf(context);
+    final s       = S.of(context);
+
+    // Each button is as wide as its circle or its label, whichever is wider, centred on its
+    // point of the fan. With large text a label can be much wider than the circle, so the
+    // whole fan moves sideways to stay [_kMargin] from the edges; moving it as a whole keeps
+    // the space between the buttons (§8.2 #32).
+    final widths = [
+      for (final item in _kItems)
+        math.max(_kCircle, _labelWidth(item.label(s), scaler).ceilToDouble()),
+    ];
+    final centersX = [
+      for (final a in _kAngles) widget.fabCenter.dx + math.sin(a * math.pi / 180) * _kRadius,
+    ];
+    var minLeft = double.infinity, maxRight = double.negativeInfinity;
+    for (var i = 0; i < _kItems.length; i++) {
+      minLeft  = math.min(minLeft,  centersX[i] - widths[i] / 2);
+      maxRight = math.max(maxRight, centersX[i] + widths[i] / 2);
+    }
+    var shift = 0.0;
+    if (maxRight > screenW - _kMargin) shift = screenW - _kMargin - maxRight;
+    if (minLeft + shift < _kMargin)    shift = _kMargin - minLeft;
 
     return AnimatedBuilder(
       animation: widget.controller,
@@ -226,16 +250,12 @@ class _FanOverlayState extends State<_FanOverlay> {
           // ── 5 个扇形按钮 ──────────────────────────────────────────────────────
           ...List.generate(_kItems.length, (i) {
             final rad = _kAngles[i] * math.pi / 180;
-            final dx  = math.sin(rad) * _kRadius;
             final dy  = -math.cos(rad) * _kRadius;
 
-            // 防止按钮溢出屏幕左右边缘（8px 安全边距）
-            final rawLeft = widget.fabCenter.dx + dx - 24;
-            final left    = rawLeft.clamp(8.0, screenW - 56.0);
-
             return Positioned(
-              left: left,
-              top:  widget.fabCenter.dy + dy - 24,
+              left:  centersX[i] - widths[i] / 2 + shift,
+              top:   widget.fabCenter.dy + dy - _kCircle / 2,
+              width: widths[i],
               child: FadeTransition(
                 opacity: _itemAnims[i],
                 child: ScaleTransition(
@@ -275,8 +295,8 @@ class _FanButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: _kCircle,
+            height: _kCircle,
             decoration: BoxDecoration(
               color: kGoldGhost,
               shape: BoxShape.circle,
@@ -287,9 +307,23 @@ class _FanButton extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(label, style: kBarlow(size: 9, color: kTextDim)),
+          Text(label, style: _kLabelStyle(), maxLines: 1, softWrap: false),
         ],
       ),
     );
   }
+}
+
+TextStyle _kLabelStyle() => kBarlow(size: 9, color: kTextDim);
+
+double _labelWidth(String label, TextScaler scaler) {
+  final p = TextPainter(
+    text: TextSpan(text: label, style: _kLabelStyle()),
+    textDirection: TextDirection.ltr,
+    textScaler: scaler,
+    maxLines: 1,
+  )..layout();
+  final w = p.width;
+  p.dispose();
+  return w;
 }
