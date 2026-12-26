@@ -14,6 +14,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mirror_3d/core/l10n/app_localizations.dart';
+import 'package:mirror_3d/core/theme/design_tokens.dart';
 import 'package:mirror_3d/features/coach/exercise_library_screen.dart';
 import 'package:mirror_3d/features/home/widgets/log_sheets/diet_log_sheet.dart';
 import 'package:mirror_3d/features/home/widgets/log_sheets/workout_log_sheet.dart';
@@ -204,6 +205,28 @@ void main() {
         expect(find.text(lang == 'en' ? 'Overhead dumbbell extension' : '哑铃臂屈伸'),
             findsOneWidget);
         expect(tester.takeException(), isNull, reason: lang);
+      }
+    });
+    testWidgets('the muscle-group chips start at the left margin and scroll when they '
+        "don't fit (§8.2 #33)", (tester) async {
+      for (final scale in [1.0, 2.0]) {
+        for (final lang in ['en', 'zh']) {
+          final reason = '$lang, font scale $scale';
+          await pumpLibrary(tester, lang, textScale: scale);
+          final all = find.text(lang == 'en' ? 'All' : '全部');
+          final last = find.text(lang == 'en' ? 'Core' : '核心');
+          // Same left edge as the search field and the list.
+          expect(tester.getTopLeft(all).dx, closeTo(MirrorSpacing.pagePad, 0.5), reason: reason);
+          final screenWidth = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+          final lastRight = tester.getRect(last).right;
+          if (lastRight > screenWidth) {
+            await tester.drag(find.ancestor(of: all, matching: find.byType(SingleChildScrollView)),
+                const Offset(-300, 0));
+            await tester.pumpAndSettle();
+            expect(tester.getRect(last).right, lessThan(lastRight), reason: reason);
+          }
+          expect(tester.takeException(), isNull, reason: reason);
+        }
       }
     });
   });

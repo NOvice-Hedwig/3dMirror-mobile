@@ -56,42 +56,46 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
           ),
         ),
 
-        // 部位筛选 Chip
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(
-              MirrorSpacing.pagePad, 12, MirrorSpacing.pagePad, 0),
-          child: Row(
-            children: <String?>[null, ...MuscleGroupValue.all]
-                .map((g) {
-              final isAll = g == null;
-              final selected = isAll
-                  ? _selectedGroup == null
-                  : _selectedGroup == g;
-              return Padding(
-                padding: const EdgeInsets.only(right: 20),
-                child: GestureDetector(
-                  onTap: () => setState(() =>
-                      _selectedGroup = isAll ? null : g),
-                  child: AnimatedDefaultTextStyle(
-                    duration: MirrorDuration.fast,
-                    curve: MirrorCurve.snap,
-                    style: MirrorText.bodyS.copyWith(
-                      color: selected
-                          ? MirrorColors.text1
-                          : MirrorColors.text3,
-                      fontWeight: selected
-                          ? FontWeight.w500 : FontWeight.w300,
-                      decoration: selected
-                          ? TextDecoration.underline
-                          : TextDecoration.none,
-                      decorationColor: MirrorColors.text1,
+        // 部位筛选 Chip. Full width, so a row that fits starts at the left margin instead of
+        // being centred by the Column (§8.2 #33).
+        SizedBox(
+          width: double.infinity,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(
+                MirrorSpacing.pagePad, 12, MirrorSpacing.pagePad, 0),
+            child: Row(
+              children: <String?>[null, ...MuscleGroupValue.all]
+                  .map((g) {
+                final isAll = g == null;
+                final selected = isAll
+                    ? _selectedGroup == null
+                    : _selectedGroup == g;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 20),
+                  child: GestureDetector(
+                    onTap: () => setState(() =>
+                        _selectedGroup = isAll ? null : g),
+                    child: AnimatedDefaultTextStyle(
+                      duration: MirrorDuration.fast,
+                      curve: MirrorCurve.snap,
+                      style: MirrorText.bodyS.copyWith(
+                        color: selected
+                            ? MirrorColors.text1
+                            : MirrorColors.text3,
+                        fontWeight: selected
+                            ? FontWeight.w500 : FontWeight.w300,
+                        decoration: selected
+                            ? TextDecoration.underline
+                            : TextDecoration.none,
+                        decorationColor: MirrorColors.text1,
+                      ),
+                      child: Text(isAll ? _s.libraryAll : muscleGroupLabel(_s, g)),
                     ),
-                    child: Text(isAll ? _s.libraryAll : muscleGroupLabel(_s, g)),
                   ),
-                ),
-              );
-            }).toList(),
+                );
+              }).toList(),
+            ),
           ),
         ),
 
