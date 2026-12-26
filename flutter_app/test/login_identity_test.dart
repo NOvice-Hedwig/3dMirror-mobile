@@ -76,6 +76,14 @@ void main() {
       final missing = IsoCode.values.where((c) => !kCountryNames.containsKey(c.name)).toList();
       expect(missing, isEmpty);
     });
+    test('every country has a pinyin sort key for its Chinese name (§8.2 #10)', () {
+      final syllables = RegExp(r'^[a-z]+( [a-z]+)*$');
+      for (final MapEntry(:key, :value) in kCountryNames.entries) {
+        expect(value.pinyin, matches(syllables), reason: '$key ${value.zh}');
+      }
+      expect(kCountryNames['DE']!.pinyin, 'de guo');
+      expect(kCountryNames['CN']!.pinyin, 'zhong guo');
+    });
     test('search by Chinese name, English name, ISO code and dialing code', () {
       expect(searchCountries('德国').first, IsoCode.DE);
       expect(searchCountries('germany').first, IsoCode.DE);
