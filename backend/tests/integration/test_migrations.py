@@ -258,3 +258,57 @@ def test_baseline_leaves_no_reference_database_behind(fresh_db):
     run(migrate.baseline(fresh_db, migrate.load_migrations()))
     names = [r["datname"] for r in run(_fetch(DB_URL, "SELECT datname FROM pg_database"))]
     assert not [n for n in names if "_migref_" in n]
+
+
+# ── Startup check (main.py) ──────────────────────────────────────────────────────
+
+async def _check(url: str, migrations=None):
+    conn = await asyncpg.connect(url)
+    try:
+        await migrate.check_at_startup(conn, migrations)
+    finally:
+        await conn.close()
+
+
+def test_startup_check_passes_when_up_to_date(fresh_db, caplog):
+    run(_up(fresh_db, migrate.load_migrations()))
+    run(_check(fresh_db))
+    assert not [r for r in caplog.records if r.name == "migrate"]
+
+
+def test_startup_check_refuses_pending_migrations_and_names_the_command(fresh_db, tmp_path):
+    first = files(tmp_path, {"0001_a.sql": "CREATE TABLE a (id INT);"})
+    run(_up(fresh_db, first))
+    both = files(tmp_path, {"0002_b.sql": "CREATE TABLE b (id INT);"})
+    with pytest.raises(MigrationError, match=r"behind.*1 pending.*0002_b\.sql.*python -m migrate up"):
+        run(_check(fresh_db, both))
+    assert "b" not in tables(fresh_db)          # the check never migrates
+
+
+def test_startup_check_refuses_an_untracked_database(fresh_db):
+    _build_without_recording(fresh_db)
+    with pytest.raises(MigrationError, match=r"no schema_migrations.*migrate up.*migrate baseline"):
+        run(_check(fresh_db))
+    assert "schema_migrations" not in tables(fresh_db)
+
+
+def test_startup_check_warns_when_the_database_is_ahead(fresh_db, tmp_path, caplog):
+    run(_up(fresh_db, files(tmp_path, {"0001_a.sql": "CREATE TABLE a (id INT);",
+                                       "0002_b.sql": "CREATE TABLE b (id INT);"})))
+    (tmp_path / "0002_b.sql").unlink()
+    with caplog.at_level("WARNING", logger="migrate"):
+        run(_check(fresh_db, migrate.load_migrations(tmp_path)))
+    assert any("ahead" in r.getMessage() and "[2]" in r.getMessage() for r in caplog.records)
+
+
+def test_the_backend_refuses_to_start_on_a_database_that_is_behind(fresh_db, monkeypatch):
+    from fastapi.testclient import TestClient
+    import main
+
+    monkeypatch.setenv("DATABASE_URL", fresh_db)          # empty: nothing applied
+    with pytest.raises(MigrationError, match="python -m migrate up"):
+        with TestClient(main.app):
+            pass
+    run(_up(fresh_db, migrate.load_migrations()))
+    with TestClient(main.app) as client:                  # starts once migrated
+        assert client.get("/health").status_code == 200

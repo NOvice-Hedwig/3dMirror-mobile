@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import api_errors
+import migrate
 from database import Database
 from routers import sessions, users, photos
 from auth.router import router as auth_router
@@ -19,6 +20,13 @@ from routers import logs, predict, coach, challenge, supplements
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await Database.connect()
+    try:
+        # Refuses to start when the database is behind this code (migrate.py).
+        async with Database.pool().acquire() as conn:
+            await migrate.check_at_startup(conn)
+    except BaseException:
+        await Database.disconnect()
+        raise
     yield
     await Database.disconnect()
 

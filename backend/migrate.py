@@ -16,13 +16,15 @@ Rules:
 - Each file runs in one transaction together with its schema_migrations row, so a failing
   file leaves nothing behind. Write files without BEGIN/COMMIT.
 - Runs are serialized with a Postgres advisory lock, so two runners never overlap.
-- The backend never migrates on startup (main.py only checks).
+- The backend never migrates on startup: it refuses to start when migrations are pending
+  and warns when the database is ahead (check_at_startup).
 """
 
 import argparse
 import asyncio
 import difflib
 import hashlib
+import logging
 import os
 import re
 import sys
@@ -48,6 +50,8 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 )
 """
 _RECORD = "INSERT INTO schema_migrations (version, name, checksum) VALUES ($1, $2, $3)"
+
+log = logging.getLogger("migrate")
 
 
 class MigrationError(Exception):
@@ -153,6 +157,30 @@ async def up(conn: asyncpg.Connection, migrations: list[Migration]) -> list[Migr
         return done
     finally:
         await conn.execute("SELECT pg_advisory_unlock($1)", LOCK_KEY)
+
+
+async def check_at_startup(conn: asyncpg.Connection,
+                           migrations: list[Migration] | None = None) -> None:
+    """Called by main.py before the backend serves requests. Raises MigrationError when the
+    database is behind this code (pending migrations, or no schema_migrations table), so the
+    backend refuses to start; logs a warning when it is ahead (it has versions this code
+    doesn't). Never changes the database."""
+    if migrations is None:
+        migrations = load_migrations()
+    state = await get_state(conn, migrations)
+    if not state.tracked:
+        raise MigrationError(
+            "the database has no schema_migrations table. Run `python -m migrate up` in "
+            "backend/ with the same DATABASE_URL (or `python -m migrate baseline` once, for a "
+            "database created before migrations existed), then start the backend again")
+    if state.pending:
+        raise MigrationError(
+            f"the database is behind this code: {len(state.pending)} pending migration(s) "
+            f"({', '.join(m.name for m in state.pending)}). Run `python -m migrate up` in "
+            "backend/ with the same DATABASE_URL, then start the backend again")
+    if state.unknown:
+        log.warning("the database is ahead of this code: it has migration(s) %s that this "
+                    "code doesn't have", state.unknown)
 
 
 # ── Baseline ─────────────────────────────────────────────────────────────────────
