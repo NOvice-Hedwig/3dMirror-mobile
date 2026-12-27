@@ -33,9 +33,9 @@ const _kItems = [
 
 // ── 扇形角度（顺时针，以12点方向为0°，负数 = 向左）─────────────────────────────
 // -90°=纯左, -60°/−30°=左上, 0°=正上, +30°=右上
-// When a button would cross the screen edge, _FanOverlay moves the whole fan sideways.
+// With large text _fanLayout grows the radius and moves the fan sideways (see there).
 const _kAngles = [-72.0, -36.0, 0.0, 36.0, 72.0];
-const _kRadius = 110.0;
+const _kRadius = 110.0;  // radius at the default text size; only ever grows
 const _kCircle = 48.0;   // fan button circle diameter
 const _kMargin = 8.0;    // minimum space between a button and the screen edge
 
@@ -211,25 +211,12 @@ class _FanOverlayState extends State<_FanOverlay> {
     final scaler  = MediaQuery.textScalerOf(context);
     final s       = S.of(context);
 
-    // Each button is as wide as its circle or its label, whichever is wider, centred on its
-    // point of the fan. With large text a label can be much wider than the circle, so the
-    // whole fan moves sideways to stay [_kMargin] from the edges; moving it as a whole keeps
-    // the space between the buttons (§8.2 #32).
-    final widths = [
-      for (final item in _kItems)
-        math.max(_kCircle, _labelWidth(item.label(s), scaler).ceilToDouble()),
-    ];
-    final centersX = [
-      for (final a in _kAngles) widget.fabCenter.dx + math.sin(a * math.pi / 180) * _kRadius,
-    ];
-    var minLeft = double.infinity, maxRight = double.negativeInfinity;
-    for (var i = 0; i < _kItems.length; i++) {
-      minLeft  = math.min(minLeft,  centersX[i] - widths[i] / 2);
-      maxRight = math.max(maxRight, centersX[i] + widths[i] / 2);
-    }
-    var shift = 0.0;
-    if (maxRight > screenW - _kMargin) shift = screenW - _kMargin - maxRight;
-    if (minLeft + shift < _kMargin)    shift = _kMargin - minLeft;
+    final layout  = _fanLayout(
+      labels:    [for (final item in _kItems) item.label(s)],
+      fabCenter: widget.fabCenter,
+      screenW:   screenW,
+      scaler:    scaler,
+    );
 
     return AnimatedBuilder(
       animation: widget.controller,
@@ -249,21 +236,20 @@ class _FanOverlayState extends State<_FanOverlay> {
 
           // ── 5 个扇形按钮 ──────────────────────────────────────────────────────
           ...List.generate(_kItems.length, (i) {
-            final rad = _kAngles[i] * math.pi / 180;
-            final dy  = -math.cos(rad) * _kRadius;
-
+            final center = layout.centers[i];
             return Positioned(
-              left:  centersX[i] - widths[i] / 2 + shift,
-              top:   widget.fabCenter.dy + dy - _kCircle / 2,
-              width: widths[i],
+              left:  center.dx - layout.widths[i] / 2,
+              top:   center.dy - _kCircle / 2,
+              width: layout.widths[i],
               child: FadeTransition(
                 opacity: _itemAnims[i],
                 child: ScaleTransition(
                   scale: _itemAnims[i],
                   child: _FanButton(
-                    emoji: _kItems[i].emoji,
-                    label: _kItems[i].label(S.of(context)),
-                    onTap: () => widget.onItemTap(i),
+                    emoji:       _kItems[i].emoji,
+                    label:       _kItems[i].label(s),
+                    labelScaler: layout.labelScaler,
+                    onTap:       () => widget.onItemTap(i),
                   ),
                 ),
               ),
@@ -280,11 +266,13 @@ class _FanButton extends StatelessWidget {
   const _FanButton({
     required this.emoji,
     required this.label,
+    required this.labelScaler,
     required this.onTap,
   });
 
   final String       emoji;
   final String       label;
+  final TextScaler   labelScaler;
   final VoidCallback onTap;
 
   @override
@@ -306,8 +294,9 @@ class _FanButton extends StatelessWidget {
               child: Text(emoji, style: const TextStyle(fontSize: 20)),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(label, style: _kLabelStyle(), maxLines: 1, softWrap: false),
+          const SizedBox(height: _kLabelGap),
+          Text(label, style: _kLabelStyle(), textScaler: labelScaler,
+              maxLines: 1, softWrap: false),
         ],
       ),
     );
@@ -316,14 +305,101 @@ class _FanButton extends StatelessWidget {
 
 TextStyle _kLabelStyle() => kBarlow(size: 9, color: kTextDim);
 
-double _labelWidth(String label, TextScaler scaler) {
+const _kLabelGap = 4.0;   // between a circle and its label
+const _kClearance = 2.0;  // minimum space between a label and another button's circle or label
+
+/// Where the fan's buttons go and how large their labels are (§8.2 #32).
+class _FanLayout {
+  const _FanLayout(this.centers, this.widths, this.labelScaler);
+  final List<Offset> centers;     // circle centres, in overlay coordinates
+  final List<double> widths;      // button widths: the circle or the label, whichever is wider
+  final TextScaler   labelScaler;
+}
+
+/// The fan at the default text size is [_kRadius] around the + button. With larger text:
+/// 1. the radius grows, just enough that no label comes within [_kClearance] of another
+///    button's circle or label;
+/// 2. the whole fan moves sideways to stay [_kMargin] from the screen edges;
+/// 3. if it is still wider than the screen, the labels shrink in steps, but never below their
+///    size at font scale 1.0. If even that doesn't fit, the fan at that size is used as is.
+_FanLayout _fanLayout({
+  required List<String> labels,
+  required Offset fabCenter,
+  required double screenW,
+  required TextScaler scaler,
+}) {
+  // The user's text scale for the label size, and the floor: font scale 1.0, or the user's
+  // scale if it is smaller.
+  final style = _kLabelStyle();
+  final userFactor = scaler.scale(style.fontSize!) / style.fontSize!;
+  final floor = math.min(userFactor, 1.0);
+  final candidates = <TextScaler>[scaler];
+  for (var f = userFactor - 0.05; f > floor; f -= 0.05) {
+    candidates.add(TextScaler.linear(f));
+  }
+  if (floor < userFactor) candidates.add(TextScaler.linear(floor));
+
+  late _FanLayout layout;
+  for (final labelScaler in candidates) {
+    final sizes = [for (final l in labels) _labelSize(l, labelScaler)];
+    final radius = _radiusWithoutOverlap(sizes);
+    final points = [
+      for (final a in _kAngles)
+        Offset(fabCenter.dx + math.sin(a * math.pi / 180) * radius,
+               fabCenter.dy - math.cos(a * math.pi / 180) * radius),
+    ];
+    final widths = [for (final z in sizes) math.max(_kCircle, z.width.ceilToDouble())];
+    var minLeft = double.infinity, maxRight = double.negativeInfinity;
+    for (var i = 0; i < labels.length; i++) {
+      minLeft  = math.min(minLeft,  points[i].dx - widths[i] / 2);
+      maxRight = math.max(maxRight, points[i].dx + widths[i] / 2);
+    }
+    var shift = 0.0;
+    if (maxRight > screenW - _kMargin) shift = screenW - _kMargin - maxRight;
+    if (minLeft + shift < _kMargin)    shift = _kMargin - minLeft;
+    layout = _FanLayout([for (final p in points) p.translate(shift, 0)], widths, labelScaler);
+    if (maxRight - minLeft <= screenW - 2 * _kMargin) break;
+  }
+  return layout;
+}
+
+/// The smallest radius, from [_kRadius] up, at which no label overlaps another button.
+/// Labels are fixed in size, so a large enough radius always separates them; the bound only
+/// guards against a label size that isn't finite.
+double _radiusWithoutOverlap(List<Size> labelSizes) {
+  const maxRadius = _kRadius * 10;
+  for (var radius = _kRadius; radius < maxRadius; radius += 1) {
+    final circles = <Rect>[], texts = <Rect>[];
+    for (var i = 0; i < _kAngles.length; i++) {
+      final a = _kAngles[i] * math.pi / 180;
+      final c = Offset(math.sin(a) * radius, -math.cos(a) * radius);
+      circles.add(Rect.fromCircle(center: c, radius: _kCircle / 2));
+      texts.add(Rect.fromLTWH(c.dx - labelSizes[i].width / 2,
+          c.dy + _kCircle / 2 + _kLabelGap, labelSizes[i].width, labelSizes[i].height));
+    }
+    var clear = true;
+    for (var i = 0; i < texts.length && clear; i++) {
+      final t = texts[i].inflate(_kClearance);
+      for (var j = 0; j < texts.length; j++) {
+        if (i != j && (t.overlaps(circles[j]) || t.overlaps(texts[j]))) {
+          clear = false;
+          break;
+        }
+      }
+    }
+    if (clear) return radius;
+  }
+  return maxRadius;
+}
+
+Size _labelSize(String label, TextScaler scaler) {
   final p = TextPainter(
     text: TextSpan(text: label, style: _kLabelStyle()),
     textDirection: TextDirection.ltr,
     textScaler: scaler,
     maxLines: 1,
   )..layout();
-  final w = p.width;
+  final size = p.size;
   p.dispose();
-  return w;
+  return size;
 }
