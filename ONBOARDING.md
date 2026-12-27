@@ -21,6 +21,52 @@
 
 ---
 
+## Handoff for the avatar owner (2026-12-27)
+
+A map of what is yours, what is waiting for you, and what changed around your code. The details are in the linked sections.
+
+**Your files.** These were left untouched by everyone else, apart from the two Home lines below:
+- `flutter_app/lib/features/home/home_screen.dart`, `features/home/widgets/mirror_hud.dart`, `features/home/widgets/unity_view_wrapper.dart`
+- `flutter_app/lib/features/result/result_screen.dart`
+- `flutter_app/lib/core/widgets/body_viewport.dart`
+- `flutter_app/lib/models/models.dart` (`AvatarParams`), `flutter_app/lib/services/unity_bridge/unity_bridge.dart`
+- `unity_project/` (the C# scripts and `BRIDGE_SPEC.md`)
+
+**Strings still to translate** (the only Chinese or untranslated UI text left in the app; file and line list in [§6 "i18n"](#i18n-since-2026-11-15), where the `home_screen.dart` line numbers are now 2 higher because of the two lines below):
+- Home: 数据加载失败，请检查网络连接, 重试; the HUD labels NOW, TARGET, 摄入, 消耗, 运动, 睡眠 and 连续 $streak 天 (needs a placeholder), which show in Chinese on the English Home (§8.2 #24).
+- Result: 加载失败, 重试, 返回, 你的体重, 体脂率, 瘦体重, 腰围, plus the overlines BODY · METRICS, SAVE · SHARE, TIME · COMPARE and NOW (overlines stay English in both languages, but like the others in the app they come from ARB keys).
+- `body_viewport.dart`: 拖动旋转 (also seen on the English Predict and Compare screens). `unity_view_wrapper.dart`: the `UNITY ✓` debug badge.
+- How to add them: one key per string in both ARB files (`lib/core/l10n/app_en.arb`, `app_zh.arb`); `loadFailed` and `retry` already exist.
+
+**Open items assigned to you** ([§8.2](#82-open-issues)):
+- #1 The Unity avatar isn't wired up (no plugin or channel; also the `studioMinimal` / `studio_minimal` lighting name mismatch, and Result's share depends on it).
+- #2 Photo analysis is stored but not applied to the avatar; `limb_proportion_norm` has no consumer.
+- #3 / #24 The strings above.
+- #14 The Home exercise tile still shows "--" after a workout is logged from the + menu (Home reads sessions; + menu workouts go to `workout_logs`).
+- #20 / #25 Result: the big numbers overlap the text below (needs the two-part fix described below), and Result overflows at font scale 2.0 (TIME · COMPARE row by 32 px, the top row by about 9 px).
+- #30 The dark Home palette: `today_supplements_prompt.dart` and `core/widgets/root_shell.dart` import `features/home/home_design.dart`. How to organize it is your decision.
+- "Other logic bugs" in §8.2: the target avatar is saved but never loaded back.
+
+**Data you can use:**
+- **Photo analysis:** the record and its null rules are in [§6 "Photo analysis data contract"](#photo-analysis-data-contract-since-2026-11-14). `AvatarParams.applyPhotoAnalysis` reads `shoulder_norm`, the analysis field is `shoulder_width_norm`; `PhotoAnalysisResult.toAvatarOverrides()` bridges the two until you choose one.
+- **Gender and height** come from the account profile, not device settings; older sessions keep the values saved with them ([§6 "Profile and onboarding"](#profile-and-onboarding-since-2026-12-06), note at the end).
+- **Target avatar:** `PUT /coach/target`, shape `TargetAvatarParams` in `backend/routers/coach.py` (seven `*_norm` floats and `gender`); returned by `GET /users/me` (same section, note at the end).
+- **Predictions on the avatar:** `predict_screen.dart` (`_avatarParamsFromMetrics`) and `compare_screen.dart` (`_avatarParamsFromPredict`) map `GET /predict` to `AvatarParams`; not your files, but they decide what the avatar shows there ([§6 "Photo analysis data contract"](#photo-analysis-data-contract-since-2026-11-14), second note, and [§6 "Prediction"](#prediction-since-2026-12-05)).
+
+**Changed near your code:**
+- **`home_screen.dart` has two added lines** for the supplement strip: the import and `const TodaySupplementsPrompt(),` in the Stack. Its position was set against the placeholder avatar; where it finally goes is your decision ([§6 "Supplement plan"](#supplement-plan-and-todays-supplements-since-2026-12-10), note at the end).
+- **One provider container and one router per sign-in session:** navigate through `context` (`context.go` / `push` / `pop`), never a stored router, container or `ref`, and check `mounted` after an `await`. Your files needed no change ([§6 "App sessions and navigation"](#app-sessions-and-navigation-since-2026-12-10)).
+- **`CountUpText` has an opt-in `textHeightBehavior` parameter.** Fixing Result's numbers needs both parts together: pass `TextHeightBehavior(applyHeightToLastDescent: false)` to the two hero numbers, and align their rows on the baseline instead of bottom padding on the units ([§6 "Big display numbers"](#big-display-numbers-since-2026-12-10)).
+- **Not yours, but in `features/home/widgets/`:** the + menu (`fab_button.dart`) now lays out its buttons from measured label sizes so they stay on screen at large font sizes, and `MirrorChip` (`log_sheets/_sheet_base.dart`) responds to taps on its whole width (§8.2 #29, #32).
+- **Line endings:** the repo now keeps LF in working copies (`.gitattributes`). A clone made before 2026-12-27 needs one re-checkout ([§2.4](#24-line-endings-since-2026-12-27)).
+
+**Running it locally:**
+- Backend, database and app: [§2.1](#21-backend) to [§2.3](#23-flutter-app). With `DEV_MODE=true` in `backend/.env`, no SMS is sent and every code is `123456`. The Android emulator reaches the backend at `http://10.0.2.2:8000` (the default).
+- Test accounts in the dev database (§8.2 #15): `+86 138 0013 8001` (Tester One, with sessions and logs) and `+86 138 0013 8002` (Tester Two), both onboarded, code `123456`. They're for testing only.
+- Tests: `cd flutter_app && flutter test` and `flutter analyze` (§7).
+
+---
+
 ## 1. Tech stack and key dependencies
 
 ### Monorepo layout
