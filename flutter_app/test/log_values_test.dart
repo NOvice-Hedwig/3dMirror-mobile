@@ -64,9 +64,14 @@ void main() {
       }
     });
 
-    test('meal values match the CHECK constraint in backend/migration.sql', () {
-      final sql = File('../backend/migration.sql').readAsStringSync();
-      final m = RegExp(r"CHECK \(meal IN \(([^)]*)\)\)").firstMatch(sql)!;
+    test('meal values match the CHECK constraint in backend/migrations/', () {
+      // The migration files in order; the last meal CHECK is the one in force.
+      final files = Directory('../backend/migrations').listSync()
+          .whereType<File>().where((f) => f.path.endsWith('.sql')).toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+      expect(files, isNotEmpty);
+      final sql = files.map((f) => f.readAsStringSync()).join('\n');
+      final m = RegExp(r"CHECK \(meal IN \(([^)]*)\)\)").allMatches(sql).last;
       final values = RegExp(r"'([^']*)'").allMatches(m.group(1)!).map((x) => x.group(1)).toList();
       expect(values, MealValue.all);
     });

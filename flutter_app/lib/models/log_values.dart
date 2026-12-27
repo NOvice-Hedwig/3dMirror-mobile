@@ -1,6 +1,6 @@
 // Values the log sheets send to the backend. They are DATA, not display text: the backend
 // stores them as is, and some are checked or compared there —
-//   diet_logs.meal has a CHECK on exactly these four strings (migration.sql);
+//   diet_logs.meal has a CHECK on exactly these four strings (backend/migrations/);
 //   routers/coach.py compares the workout type with '无氧';
 //   exercise_library.dart is keyed by the muscle-group strings.
 // Never translate or rename them. Show them with core/l10n/log_value_labels.dart, which
