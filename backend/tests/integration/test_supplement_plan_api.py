@@ -393,36 +393,31 @@ def test_log_payload_with_old_reminder_fields_is_still_accepted(client, user):
     assert r.status_code == 201, r.text
 
 
-def test_migration_on_a_fresh_database_and_from_the_old_schema():
-    """migration.sql builds the schema from scratch, upgrades the old supplement_logs and
-    can be run again. Uses a throwaway database next to 3dmirror_test, dropped afterwards."""
+def test_plan_constraints_in_a_database_built_by_the_migrations():
+    """The migrations build supplement_logs without the reminder columns and
+    supplement_plan_items with its constraints. Uses a throwaway database next to
+    3dmirror_test, dropped afterwards."""
+    import migrate
+
     name = f"3dmirror_migtest_{uuid.uuid4().hex[:8]}"
     parts = urlsplit(DB_URL)
     fresh_url = urlunsplit(parts._replace(path=f"/{name}"))
-    sql = (BACKEND / "migration.sql").read_text(encoding="utf-8")
     db_exec(f'CREATE DATABASE "{name}"', DB_URL)
     try:
-        db_exec(sql, fresh_url)
+        async def build():
+            conn = await asyncpg.connect(fresh_url)
+            try:
+                await migrate.up(conn, migrate.load_migrations())
+            finally:
+                await conn.close()
+        asyncio.run(build())
         assert _columns("supplement_logs", fresh_url) == {
             "id", "user_id", "logged_at", "name", "dosage"}
-        # Back to the old supplement_logs, with a row that has a reminder set.
-        db_exec("""
-            ALTER TABLE supplement_logs ADD COLUMN reminder_time TIME,
-                                        ADD COLUMN reminder_enabled BOOLEAN NOT NULL DEFAULT FALSE;
-            INSERT INTO users (id, phone) VALUES ('00000000-0000-0000-0000-000000000001', '+1');
-            INSERT INTO supplement_logs (user_id, name, dosage, reminder_time, reminder_enabled)
-                VALUES ('00000000-0000-0000-0000-000000000001', '肌酸', '5g', '08:00', TRUE);
-        """, fresh_url)
-        db_exec(sql, fresh_url)
-        db_exec(sql, fresh_url)      # re-runnable
-        assert _columns("supplement_logs", fresh_url) == {
-            "id", "user_id", "logged_at", "name", "dosage"}
-        rows = db("SELECT name, dosage FROM supplement_logs", url=fresh_url)
-        assert [tuple(r) for r in rows] == [("肌酸", "5g")]
         assert _columns("supplement_plan_items", fresh_url) == {
             "id", "user_id", "supplement", "days_of_week", "created_at"}
 
         uid = "00000000-0000-0000-0000-000000000001"
+        db_exec(f"INSERT INTO users (id, phone) VALUES ('{uid}', '+1')", fresh_url)
         ins = "INSERT INTO supplement_plan_items (user_id, supplement, days_of_week) VALUES ($1,$2,$3)"
         db(ins, uuid.UUID(uid), "Fish oil", [1, 3], url=fresh_url)
         with pytest.raises(asyncpg.UniqueViolationError):

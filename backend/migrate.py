@@ -158,13 +158,13 @@ async def up(conn: asyncpg.Connection, migrations: list[Migration]) -> list[Migr
 # ── Baseline ─────────────────────────────────────────────────────────────────────
 
 _SNAPSHOT = """
-SELECT format('column %s.%s #%s %s %s default=%s', relname, attname, position, type,
-              notnull, coalesce(def, '')) AS item
+SELECT format('column %s.%s #%s %s %s default=%s', relname, attname, ordinal, coltype,
+              nullability, coalesce(def, '')) AS item
 FROM (
-    SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod) AS type,
-           CASE WHEN a.attnotnull THEN 'not null' ELSE 'null' END AS notnull,
+    SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod) AS coltype,
+           CASE WHEN a.attnotnull THEN 'not null' ELSE 'null' END AS nullability,
            pg_get_expr(d.adbin, d.adrelid) AS def,
-           row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum) AS position
+           row_number() OVER (PARTITION BY c.oid ORDER BY a.attnum) AS ordinal
     FROM pg_attribute a
     JOIN pg_class c ON c.oid = a.attrelid
     JOIN pg_namespace n ON n.oid = c.relnamespace
