@@ -76,7 +76,7 @@ def client(tmp_path_factory):
     assert db("SELECT current_database() AS d")[0]["d"] == EXPECTED_DB, \
         f"refusing to run: INTEGRATION_DATABASE_URL must point at {EXPECTED_DB}"
     assert db("SELECT to_regclass('body_analyses') AS t")[0]["t"] is not None, \
-        "apply backend/migration.sql to 3dmirror_test first (body_analyses is missing)"
+        "run `python -m migrate up` against 3dmirror_test first (body_analyses is missing)"
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("DATABASE_URL", DB_URL)
         import main

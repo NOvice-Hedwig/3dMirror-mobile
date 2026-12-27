@@ -27,7 +27,7 @@ from database import Database
 
 router = APIRouter()
 
-SUPPLEMENT_MAX = 50       # characters, after trimming (also a CHECK in migration.sql)
+SUPPLEMENT_MAX = 50       # characters, after trimming (also a CHECK in the database, migrations/)
 PLAN_ITEMS_MAX = 20       # per user
 EVERY_DAY = [1, 2, 3, 4, 5, 6, 7]
 
