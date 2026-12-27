@@ -1,0 +1,8 @@
+# Line endings: the repository stores LF, and working copies use LF too, matching what Flutter,
+# Dart and the code generators write (otherwise core.autocrlf=true on Windows checks files out
+# as CRLF, and every `flutter gen-l10n` run shows the generated files as modified).
+* text=auto eol=lf
+
+# Windows scripts need CRLF in the working copy.
+*.bat text eol=crlf
+*.cmd text eol=crlf
