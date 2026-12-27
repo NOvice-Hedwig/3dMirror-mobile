@@ -15,7 +15,7 @@
 - **Resolved this week (2026-10-10 → 10-12):** the DB-layer runtime failures (JSON, dates, period date, duplicate-day logs), the incomplete `migration.sql`, the failing 401 test, the tracked `backend/.env`, and timezone handling of log dates. The `JWT_SECRET` was rotated and `backend/.env` is no longer tracked. Details in [§8.1](#81-resolved-this-week).
 - **Login identifiers:** phones are validated per country (mobile numbers only) and stored as E.164; emails are trimmed and lowercased. Sending codes is rate-limited **in memory, so the backend must run as a single instance** until that moves to a shared store. See [§6 "Login identifiers"](#login-identifiers-and-send-limits-since-2026-10-27).
 - **Time rule:** calendar dates are always the user's local date. The app sends its IANA timezone in an `X-Timezone` header, and instants are timezone-aware UTC. See [§6 "Time rule"](#time-rule-since-2026-10-12) before touching anything date-related.
-- **Still open, most important first:** the Unity avatar isn't wired up (photo analysis is now stored and returned, but no avatar code applies it yet), i18n is only partly migrated (login and Me so far), and two test problems remain. See [§8.2](#82-open-issues).
+- **Still open, most important first:** the Unity avatar isn't wired up (photo analysis is now stored and returned, but no avatar code applies it yet), and the strings in the avatar-owned files still need translating (everything else is translated; see the handoff section below). See [§8.2](#82-open-issues).
 - **i18n:** UI text goes in the ARB files, never in Dart literals. Errors the user sees carry a stable `code` next to `detail`, and the app translates the code. See [§6 "i18n"](#i18n-since-2026-11-15).
 - **Photo analysis** results live in `body_analyses`. Their shape is documented in [§6 "Photo analysis data contract"](#photo-analysis-data-contract-since-2026-11-14), including a note for the avatar owner about the `shoulder_norm` / `shoulder_width_norm` naming.
 
@@ -32,7 +32,7 @@ A map of what is yours, what is waiting for you, and what changed around your co
 - `flutter_app/lib/models/models.dart` (`AvatarParams`), `flutter_app/lib/services/unity_bridge/unity_bridge.dart`
 - `unity_project/` (the C# scripts and `BRIDGE_SPEC.md`)
 
-**Strings still to translate** (the only Chinese or untranslated UI text left in the app; file and line list in [§6 "i18n"](#i18n-since-2026-11-15), where the `home_screen.dart` line numbers are now 2 higher because of the two lines below):
+**Strings still to translate** (the only Chinese or untranslated UI text left in the app; file and line list in [§6 "i18n"](#i18n-since-2026-11-15)):
 - Home: 数据加载失败，请检查网络连接, 重试; the HUD labels NOW, TARGET, 摄入, 消耗, 运动, 睡眠 and 连续 $streak 天 (needs a placeholder), which show in Chinese on the English Home (§8.2 #24).
 - Result: 加载失败, 重试, 返回, 你的体重, 体脂率, 瘦体重, 腰围, plus the overlines BODY · METRICS, SAVE · SHARE, TIME · COMPARE and NOW (overlines stay English in both languages, but like the others in the app they come from ARB keys).
 - `body_viewport.dart`: 拖动旋转 (also seen on the English Predict and Compare screens). `unity_view_wrapper.dart`: the `UNITY ✓` debug badge.
@@ -174,7 +174,7 @@ There's also a VS Code compound launch, "Full stack", in [3dmirror.code-workspac
 
 ### 2.2 Environment variables (backend)
 
-All of these are listed in [backend/.env.example](backend/.env.example).
+All of these except `AUTH_SEND_LIMIT_IP_PER_MINUTE` / `AUTH_SEND_LIMIT_IP_PER_HOUR` are listed in [backend/.env.example](backend/.env.example).
 
 | Var | Default in code | Required | Notes |
 |---|---|---|---|
@@ -200,7 +200,7 @@ flutter run --dart-define=API_BASE_URL=http://localhost:8000     # iOS simulator
 flutter run                                                       # Android emulator → defaults to http://10.0.2.2:8000
 ```
 
-- `API_BASE_URL` is read via `String.fromEnvironment` in **eight places**: seven `services/api/*_api.dart` files plus `features/me/me_screen.dart`. They all default to the Android-emulator host.
+- `API_BASE_URL` is read via `String.fromEnvironment` in **nine places**, all `services/api/*_api.dart` files. They all default to the Android-emulator host.
 - Fonts come from `google_fonts` at runtime, so you **don't** need the `assets/fonts/` steps in the README. A device needs network on first launch.
 - Apple Sign-In: add the capability in Xcode (`ios/Runner.xcworkspace`) and match `APPLE_BUNDLE_ID`. The Android `applicationId` is still the template `com.example.mirror_3d` ([build.gradle.kts](flutter_app/android/app/build.gradle.kts) TODOs).
 - **Logging in locally (`DEV_MODE=true`):**
@@ -564,7 +564,7 @@ Environment variables only (§2.2), read at **import time** as module globals in
 
   | File | Strings |
   |---|---|
-  | `features/home/home_screen.dart` | `数据加载失败，请检查网络连接` (154), `重试` (160) |
+  | `features/home/home_screen.dart` | `数据加载失败，请检查网络连接` (156), `重试` (162) |
   | `features/home/widgets/mirror_hud.dart` | `NOW` (79), `TARGET` (97), `摄入` (114), `消耗` (124), `运动` (138), `睡眠` (144), `连续 $streak 天` (184, needs a placeholder). These are the home screen labels; still shown in Chinese on the English home screen (seen 2026-12-06, §8.2 #24) |
   | `features/result/result_screen.dart` | `加载失败` (102), `重试` (106), `返回` (138), `BODY  ·  METRICS` (181), `你的体重` (215), `SAVE  ·  SHARE` (271), `TIME · COMPARE` (285), `NOW` (324), `体脂率` (362), `瘦体重` (400), `腰围` (426) |
   | `core/widgets/body_viewport.dart` | `拖动旋转` (56; shown in Chinese on the English Predict and Compare screens, seen 2026-12-05) |
@@ -990,7 +990,7 @@ All verified by the integration tests in §7.
 ### 8.5 Code smells and inconsistencies
 
 - Only `/sessions` and `/users` use `Depends(current_user)`; the other routers still copy a `_uid()` helper. `/auth/me` and `/users/me` overlap.
-- `API_BASE_URL` plus header-building is duplicated in 8 Flutter files. There's no shared HTTP client, retry handling, 401 auto-logout, or common error type (`AuthException`, `PhotoException`, bare `Exception`).
+- `API_BASE_URL` plus header-building is duplicated in 9 Flutter files. There's no shared HTTP client, retry handling, 401 auto-logout, or common error type (`AuthException`, `PhotoException`, bare `Exception`).
 - Business logic is split across client and server: avatar norms on the client, prediction and coach on the server, and predict-to-avatar mapping on the client again in `predict_screen._avatarParamsFromMetrics`.
 - `log_models.dart:87` comment says workouts are "stored as activity_data JSON in the existing sessions table (no new table)". That's false; they go to `workout_logs`.
 - Unused: `BodySnapshot` model, the `session_summary` view, riverpod codegen deps, `authProvider` and friends, `link_photos_to_session`.
