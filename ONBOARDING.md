@@ -14,6 +14,7 @@
 
 - **Resolved this week (2026-10-10 → 10-12):** the DB-layer runtime failures (JSON, dates, period date, duplicate-day logs), the incomplete `migration.sql`, the failing 401 test, the tracked `backend/.env`, and timezone handling of log dates. The `JWT_SECRET` was rotated and `backend/.env` is no longer tracked. Details in [§8.1](#81-resolved-this-week).
 - **Login identifiers:** phones are validated per country (mobile numbers only) and stored as E.164; emails are trimmed and lowercased. Sending codes is rate-limited **in memory, so the backend must run as a single instance** until that moves to a shared store. See [§6 "Login identifiers"](#login-identifiers-and-send-limits-since-2026-10-27).
+- **Schema changes go in a new numbered file in `backend/migrations/`,** applied with `python -m migrate up`; the backend refuses to start while migrations are pending. See [§2.1](#21-backend).
 - **Time rule:** calendar dates are always the user's local date. The app sends its IANA timezone in an `X-Timezone` header, and instants are timezone-aware UTC. See [§6 "Time rule"](#time-rule-since-2026-10-12) before touching anything date-related.
 - **Still open, most important first:** the Unity avatar isn't wired up (photo analysis is now stored and returned, but no avatar code applies it yet), and the strings in the avatar-owned files still need translating (everything else is translated; see the handoff section below). See [§8.2](#82-open-issues).
 - **i18n:** UI text goes in the ARB files, never in Dart literals. Errors the user sees carry a stable `code` next to `detail`, and the app translates the code. See [§6 "i18n"](#i18n-since-2026-11-15).
@@ -146,21 +147,21 @@ cp .env.example .env                                   # then set JWT_SECRET; se
 
 > Older local checkouts may contain stray virtualenvs at `backend/fastapi/` and `backend/venv/`. They're gitignored and not part of the repo; build your own as above.
 
-**Database.** `migration.sql` alone creates the full schema (all nine tables plus the `session_summary` view):
+**Database (versioned migrations, since 2026-12-27).** The schema is built by numbered SQL files in [backend/migrations/](backend/migrations/), applied by [migrate.py](backend/migrate.py), which records each file in the `schema_migrations` table:
 
 ```bash
 docker run -d --name mirror-db -e POSTGRES_USER=mirror -e POSTGRES_PASSWORD=mirror \
   -e POSTGRES_DB=mirror_db -p 5432:5432 postgres:16-alpine
 
-python scripts/run_migration.py        # applies migration.sql and checks the tables exist
+python -m migrate up        # from backend/: applies the pending files; `python -m migrate status` lists them
 ```
 
-The other scripts in `backend/scripts/` are superseded by `migration.sql`. They're only relevant for upgrading a database created before 2026-10-12:
-- `add_missing_columns.py` adds the `users` JSONB/date columns.
-- `add_workout_logs.py` creates `workout_logs`.
-- `create_log_tables.py` creates the five daily-log tables.
-
-All use `IF NOT EXISTS`, so running them against an up-to-date database is harmless.
+- **The backend checks on startup:** it refuses to start while migrations are pending, with a message naming the command, and logs a warning when the database has versions the code doesn't (e.g. after switching to an older branch). It never migrates by itself.
+- **Changing the schema:** add the next file, e.g. `0002_add_exercise_to_workouts.sql`: plain SQL, without `BEGIN`/`COMMIT` (each file runs in one transaction with its `schema_migrations` row, so a failing file leaves nothing behind). Then run `python -m migrate up` on each of your databases (`mirror_db`, `3dmirror_test`).
+- **Never edit an applied file.** Its checksum is recorded and `up` refuses if it changed (line endings don't count). Put the change in a new file.
+- **`up` also refuses** when the database has versions this code doesn't have, and when an untracked database already has tables. Two runs at once are serialized with an advisory lock.
+- **A database created before 2026-12-27** (from the old `migration.sql`) has no `schema_migrations`: run `python -m migrate baseline` once. It records `0001_baseline.sql` without running it, and only if the schema is exactly what 0001 builds (compared in a throwaway database; otherwise it prints the differences and records nothing). On the main development machine `mirror_db` and `3dmirror_test` were baselined on 2026-12-27; a `pg_dump -Fc` of `mirror_db` taken just before is in `db_backups/mirror_db_2026-12-27_before_migrations.dump`, next to the repository.
+- `backend/scripts/` now holds only `report_timezone_skew.py`, a read-only audit (§6 "Time rule"). `migration.sql` and the one-off schema scripts were removed.
 
 **Run.**
 
@@ -170,7 +171,7 @@ uvicorn main:app --reload --port 8000     # Swagger at http://localhost:8000/doc
 
 There's also a VS Code compound launch, "Full stack", in [3dmirror.code-workspace](3dmirror.code-workspace). Its `python.defaultInterpreterPath` is the POSIX `./backend/venv/bin/python`; on Windows, change it to `Scripts\python.exe`.
 
-**Docker Compose** (`docker-compose up --build`). This runs `migration.sql` on first DB init, which now creates every table. The container uses `--reload`, bind-mounts `./backend`, and loads your local `backend/.env` (so `DEV_MODE` is whatever you set there). There's no `.dockerignore`, so any local venvs and `uploads/` get copied into the image.
+**Docker Compose** (`docker compose up --build`). A one-shot `migrate` service runs `python -m migrate up` once the database is healthy, and the api starts only after it succeeds. A compose database created before 2026-12-27 needs `docker compose run --rm migrate python -m migrate baseline` once; until then `migrate` refuses and the api doesn't start. Compose recreates the `db` container the first time, because its `init.sql` mount was removed; the data stays in the `pgdata` volume. The api container uses `--reload`, bind-mounts `./backend`, and loads your local `backend/.env` (so `DEV_MODE` is whatever you set there). There's no `.dockerignore`, so any local venvs and `uploads/` get copied into the image.
 
 ### 2.2 Environment variables (backend)
 
@@ -242,12 +243,12 @@ git ls-files --eol | grep w/crlf          # should print nothing
 │   ├── services/
 │   │   ├── photo_service.py       Disk writes, body_photos and body_analyses SQL
 │   │   └── llm_service.py         Claude vision call (async), image type sniffing, reply parsing
-│   ├── scripts/                   run_migration.py, one-off upgrade scripts for old DBs,
-│   │                              report_timezone_skew.py (read-only audit of pre-fix timestamps)
+│   ├── scripts/                   report_timezone_skew.py (read-only audit of pre-fix timestamps)
 │   ├── tests/
 │   │   ├── test_auth.py           Unit tests (mocked DB)
 │   │   └── integration/           Live-server HTTP tests + frozen-clock timezone tests (see §7)
-│   ├── migration.sql              Full schema
+│   ├── migrate.py                 Migration runner: python -m migrate status | up | baseline
+│   ├── migrations/                0001_baseline.sql, 0002_…: the schema, one numbered file per change
 │   ├── api.http                   VS Code REST Client samples
 │   └── uploads/                   User body photos (gitignored; keep it that way)
 ├── flutter_app/lib/
@@ -339,7 +340,7 @@ Returns `SessionOut`. Flutter then does `context.push('/result?id=<id>')`.
 
 ### 5.1 Database schema
 
-[migration.sql](backend/migration.sql) is the single source of truth. A fresh database built from it alone is identical to the live development database (verified 2026-10-12).
+The files in [backend/migrations/](backend/migrations/) are the single source of truth: `0001_baseline.sql` is the schema as of 2026-12-27, and each later file changes it. A database built from them is identical to the development databases (`pg_dump --schema-only` compared on 2026-12-27).
 
 | Table | Key columns | Notes |
 |---|---|---|
@@ -530,7 +531,7 @@ Environment variables only (§2.2), read at **import time** as module globals in
 - **Stored values stay Chinese:** some values are data, not display text, so translate only how they are shown, never the value sent to the server.
   - They are defined once in `lib/models/log_values.dart`, and `lib/core/l10n/log_value_labels.dart` turns them into labels.
   - In Chinese the label is the stored value itself. A value with no label (a custom name or old data) is shown as it is.
-  - `test/log_values_test.dart` pins the exact values, checks the meal list against the CHECK in `migration.sql` and the `无氧` comparison in `coach.py`, and saves each sheet in English to assert the Chinese value goes over the wire.
+  - `test/log_values_test.dart` pins the exact values, checks the meal list against the CHECK in `backend/migrations/` and the `无氧` comparison in `coach.py`, and saves each sheet in English to assert the Chinese value goes over the wire.
 
   | Set | Stored values → English label | Why the value must not change |
   |---|---|---|
@@ -770,13 +771,13 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Backend login identifiers (unit) | `backend/tests/test_identity.py`, 45 tests | **45 pass**: phone and email rules, legacy forms, SMS routing, rate limiter (no DB) |
 | Backend login identifiers (integration) | `backend/tests/integration/test_auth_identity.py`, 41 tests | **41 pass** in-process against the disposable database: routes, 422/429, legacy rows, collisions |
 | Backend photo analysis (unit) | `backend/tests/test_photo_analysis.py`, 26 tests | **26 pass**: image type detection, reply parsing, every outcome, using a fake Anthropic client (no network, no cost) |
-| Backend photo analysis (integration) | `backend/tests/integration/test_photo_analysis_api.py`, 9 tests | **9 pass** in-process against the disposable database (needs `body_analyses`, i.e. `migration.sql` applied); uploads go to a temp dir |
+| Backend photo analysis (integration) | `backend/tests/integration/test_photo_analysis_api.py`, 9 tests | **9 pass** in-process against the disposable database (needs `body_analyses`, i.e. the migrations applied); uploads go to a temp dir |
 | Backend API error codes | `backend/tests/test_api_errors.py`, 4 tests | **4 pass**: `{detail, code}` shape and headers; plain `HTTPException` and validation errors unchanged |
 | Backend coach cards (2026-11-16) | `backend/tests/test_coach_cards.py`, 11 tests | **11 pass**: every card's code and params, the exact Chinese title/body, sort order, JSON shape, and the full set of codes (no DB) |
 | Backend profile rules (unit, 2026-12-06) | `backend/tests/test_profile_rules.py`, 46 tests | **46 pass**: the minimum age, the birth-year range, nickname cleaning, and the `PATCH /users/me` model (only fields sent, unknown fields including `target_avatar_params`, clearing, every range boundary, enums, `locale`) (no DB) |
 | Backend profile and onboarding (integration, 2026-12-06) | `backend/tests/integration/test_user_profile.py`, 37 tests | **37 pass** in-process against the disposable database: `GET`/`PATCH /users/me` (including saving `locale` and rejecting other values without saving), the birth-year range in the local year (frozen at 23:30 on 31 Dec in New York), `POST /users/me/onboarding` (incomplete profile, terms, first timestamps kept, per account), and Apple sign-in filling an empty name for new and existing accounts without overwriting one (Apple's token check replaced) |
 | Backend supplement plan (unit, 2026-12-10) | `backend/tests/test_supplement_plan.py`, 39 tests | **39 pass**: name cleaning and matching (case, spaces, `casefold`, no label mapping), the limits, and the request models (default days, sorting, boundaries, unknown fields, no clearing) (no DB) |
-| Backend supplement plan (integration, 2026-12-10) | `backend/tests/integration/test_supplement_plan_api.py`, 45 tests | **45 pass** in-process against the disposable database: plan CRUD, duplicates ignoring case and spaces, the limit of 20, another user's id (404), 401/422; `/supplements/today` frozen at 23:30 Monday in New York (Tuesday in UTC): the local weekday, a Sunday-night log not counting, name matching; `supplement_logs` without the reminder columns; `migration.sql` on a fresh database and from the old schema, re-run. Mutation checks (UTC date, UTC weekday, exact names, no limit) each fail tests |
+| Backend supplement plan (integration, 2026-12-10) | `backend/tests/integration/test_supplement_plan_api.py`, 45 tests | **45 pass** in-process against the disposable database: plan CRUD, duplicates ignoring case and spaces, the limit of 20, another user's id (404), 401/422; `/supplements/today` frozen at 23:30 Monday in New York (Tuesday in UTC): the local weekday, a Sunday-night log not counting, name matching; `supplement_logs` without the reminder columns; the plan's constraints in a database built by the migrations (since 2026-12-27; the upgrade from the old `supplement_logs` is no longer tested, as every database is past it). Mutation checks (UTC date, UTC weekday, exact names, no limit) each fail tests |
 | Flutter | `test/body_analysis_test.dart`, `login_identity_test.dart`, `api_http_test.dart`, `home_provider_error_test.dart`, 44 tests | **44 pass** (2026-12-27). `login_identity_test.dart` (29) also checks the country pinyin keys (format, 德国 `de guo`, 中国 `zhong guo`) and the list order in both languages (德国 before 中国 in Chinese; the 阿 countries in pinyin order; English unchanged) |
 | Flutter i18n (2026-11-15) | `test/l10n_test.dart` (ARB parity, Chinese-literal check, locale resolution, persistence, runtime switch) and `test/error_text_test.dart` (code → text in both languages, response parsing, fallbacks), 23 tests | **23 pass** |
 | Flutter smoke test (2026-11-15) | `flutter_app/test/widget_test.dart`, 2 tests | **2 pass**: pumps the real app root (`AppSession` since 2026-12-10, before that `MirrorApp` in a `ProviderScope`) and checks a signed-out start shows the login screen, in Chinese and in English. Replaced the counter template, which didn't compile |
@@ -789,7 +790,9 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Flutter account switch (2026-12-10) | `test/account_switch_test.dart`, 2 tests | **2 pass**: the real app root with a fake `/users/me` and `/supplements/today` per token; signing out of one account and in to another without restarting shows only the new account's profile and supplement count, and an expired token returns to login with the notice; both get a new provider container (§8.2 #27) |
 | Flutter supplement plan (2026-12-10) | `test/supplement_plan_test.dart`, 23 tests | **23 pass**: the API model, typed preset names in both languages ("creatine " → 肌酸), the error codes' text, the plan screen in English and Chinese (list, add, edit, delete, duplicate, limit, no day) with no overflow at font scale 2.0, reloading on return to the foreground, and the Me row's count |
 | Flutter today's supplements (2026-12-10) | `test/today_supplements_test.dart`, 22 tests | **22 pass**: the Home prompt (only today's not logged, both languages, hidden and not blocking taps when empty or failed, font scale 2.0), tapping it opens the sheet with that item and saving removes it; the sheet's TODAY · PLANNED section, typed preset names, one entry per name, no reminder controls or fields; the plan screen's LOG |
-| **Backend total** (2026-12-10) | `pytest tests` with the integration environment variables set | **396 pass, 0 fail**. 2026-12-27 (only `test_auth.py` changed): the 204 unit tests pass with `.env` and with `DEV_MODE=false`; the 192 integration tests were skipped (not run) |
+| Backend migrations (unit, 2026-12-27) | `backend/tests/test_migrate.py`, 17 tests | **17 pass**: file names, version order, gaps and duplicates, other files ignored, checksums (CRLF reads as LF, any other change counts) (no DB) |
+| Backend migrations (integration, 2026-12-27) | `backend/tests/integration/test_migrations.py`, 21 tests | **21 pass** in throwaway databases next to `3dmirror_test`: `up` builds an empty database and records each file, a second run applies nothing, only new files run, a failing file is rolled back with nothing recorded, an edited applied file and a database ahead of the code are refused (a CRLF copy is not an edit), an untracked database with tables is refused, two runners at once apply each file once, a database built by `up` has `3dmirror_test`'s schema; `baseline` records 0001 without running it and refuses a differing schema (an extra column, a missing constraint), an empty or already tracked database; the startup check passes, refuses pending migrations (naming the file and command, without migrating) and an untracked database, warns when ahead, and the app itself refuses to start on an empty database and starts once migrated |
+| **Backend total** (2026-12-27) | `pytest tests` with the integration environment variables set | **434 pass, 0 fail** (221 unit, 213 integration). The 221 unit tests also pass with `DEV_MODE=false` |
 | Flutter exercise and food libraries (2026-12-22) | `test/library_labels_test.dart`, 14 tests; `test/library_screens_test.dart`, 19 tests | **33 pass**: since 2026-12-27 the library's muscle-group chips start at the page margin when they fit and scroll when they don't (§8.2 #33). Also: every entry has a unique English label and its Chinese label is the stored name; search in either language; typed food labels give the Chinese name. On screen (Pixel 8 size): the library and the workout picker in both languages, the diet sheet saving 鸡胸肉 / 香蕉 for English labels and an edited name as typed, the "Other" suggestion (not tapped → 其他 as typed; tapped → 球类 / 乒乓球), no overflow while a sheet opens, and the library Back link fitting beside the centred title at font scale 2.0 in both languages |
 | Flutter log sheets on a phone (2026-12-22) | `test/log_sheets_layout_test.dart`, 32 tests | **32 pass**: the five log sheets at Pixel 8 size in both languages at font scale 1.0 and 2.0, stepped through their states, with no overflow; every workout type chip on screen; the calorie row on one line when it fits (label left, Edit right) and wrapped otherwise; the sleep duration box at full width |
 | Flutter chips (2026-12-27) | `test/mirror_chip_test.dart`, 2 tests | **2 pass**: tapping the gap after a chip's text selects that chip (failed before the fix, §8.2 #29), and tapping the next chip still selects the next one |
@@ -808,7 +811,8 @@ pytest tests/ -v                           # integration tests are skipped unles
 **Run backend integration tests.** These need a running server pointed at a **disposable** database, never your real one:
 
 ```bash
-# create a scratch DB once:  CREATE DATABASE "3dmirror_test";  then apply migration.sql to it
+# create a scratch DB once:  CREATE DATABASE "3dmirror_test";  then, from backend/ (and after pulling new migrations):
+#   DATABASE_URL=postgresql://mirror:mirror@localhost:5432/3dmirror_test python -m migrate up
 # terminal 1 (backend/)
 DATABASE_URL=postgresql://mirror:mirror@localhost:5432/3dmirror_test DEV_MODE=true \
 AUTH_SEND_LIMIT_IP_PER_MINUTE=1000 AUTH_SEND_LIMIT_IP_PER_HOUR=1000 \
@@ -944,11 +948,11 @@ All verified by the integration tests in §7.
    - **Fix:** `AppSession` (main.dart) gives each sign-in session its own `ProviderContainer` and `GoRouter` (`createAppRouter()`). A session end (sign-out or expired token) replaces both and disposes the old ones, so no provider (profile, sessions, logs, challenge, coach, prediction, photo analysis) carries over, and nothing refetches while signed out. The language setting is carried over; the expired-token notice shows once the new session's first page is built. The router is new too because a reused router keeps its navigator's `GlobalKey`, so Flutter would move the old navigator, with the screens still transitioning out, into the new container, where they would refetch without a token. This is reasoned from how `GlobalKey` reparenting works; it wasn't tested on its own.
    - **Tests:** `test/account_switch_test.dart` (2 tests): signing out of one account and in to another shows only the new account's name and profile, `profileProvider` (what the input screen saves with) returns the new account's gender and height, and the container is new; an expired token returns to login with the notice and a new container. The first failed before the fix, showing "Tester One" after signing in as Tester Two.
    - **Emulator check:** signed in as 01, out, in as 02 without restarting. Me showed Tester Two (male, 172 cm set for the check), Home 0 days, and a session saved from the input screen had `gender: male`, `height_norm: 0.44` (172 cm). See #15 for the test data.
-28. **Adopt versioned database migrations before the colleague starts development (2026-12-10).** Schema changes are made by editing `backend/migration.sql`, which is written to be re-run (`CREATE … IF NOT EXISTS`, `ALTER TABLE … ADD COLUMN IF NOT EXISTS`), and applying it by hand to each database (`mirror_db`, `3dmirror_test`) with `scripts/run_migration.py` or `psql`. Nothing records which changes a database already has, so two developers' databases can drift without anyone noticing, and a destructive change (dropping a column) can't be reviewed or rolled back as a unit. Options:
-   - **Alembic:** migration scripts with upgrade and downgrade, tracked in an `alembic_version` table. It works without SQLAlchemy models (`op.execute` with plain SQL), which suits this asyncpg codebase.
-   - **Numbered SQL files** (`backend/migrations/0001_initial.sql`, `0002_…`) plus a `schema_migrations` table and a small runner that applies the files not yet recorded, each in a transaction.
-
-   Either way: make the current schema the baseline, mark the existing databases as already at the baseline, and keep `migration.sql` only if it is generated from the migrations.
+28. ~~**Adopt versioned database migrations before the colleague starts development (2026-12-10).**~~ Resolved 2026-12-27 with numbered SQL files and a `schema_migrations` table (chosen over Alembic: no ORM here, so Alembic would add SQLAlchemy for migrations that would be plain SQL anyway). See §2.1.
+   - **Before:** schema changes were made by editing a re-runnable `backend/migration.sql` and applying it by hand to each database. Nothing recorded which changes a database had, and `CREATE TABLE IF NOT EXISTS` silently skipped changes to existing tables.
+   - **Baseline:** `0001_baseline.sql` builds exactly the schema `mirror_db` and `3dmirror_test` had (pg_dump identical). Both were baselined with `python -m migrate baseline`: the only change is `schema_migrations` with version 1; their other schema and row counts were unchanged (`mirror_db`: 12 users, 22 sessions, 11 body photos …). `mirror_db` was backed up first and the dump checked with `pg_restore --list`.
+   - **Removed:** `migration.sql`, `scripts/run_migration.py`, `add_missing_columns.py`, `add_workout_logs.py`, `create_log_tables.py`, and the compose `init.sql` mount (a one-shot `migrate` service replaces it). An empty leftover database from an earlier migration check, `3dmirror_migcheck`, was dropped.
+   - **Not done:** downgrades. To undo a migration on `mirror_db`, restore the backup taken before running it, or write a new migration that reverses it.
 29. ~~**`MirrorChip` only responds to taps on its text (found 2026-12-10).**~~ Resolved 2026-12-27. In `features/home/widgets/log_sheets/_sheet_base.dart` the chip's `GestureDetector` used the default hit-test behaviour and wrapped a `Padding(right: trailingPad)`, so the trailing gap wasn't tappable (tapping just right of "Fri" in the plan screen's day row did nothing). It now uses `behavior: HitTestBehavior.opaque`; `test/mirror_chip_test.dart` taps the gap (failed before the fix). The chip is used by every log sheet, the supplement plan screen and Challenge. **Emulator:** tapping the gap after "Combined" selects it.
 30. **The Home supplement strip uses Home-only design tokens (2026-12-10).** `features/supplements/today_supplements_prompt.dart` imports `features/home/home_design.dart` (`kGold`, `kTextPrimary`…), whose header comment says the file is only for `lib/features/home/`. It is drawn on Home, so it uses Home's dark colours on purpose. Consider moving the shared dark colours into the core theme (`core/theme/design_tokens.dart`, e.g. a dark palette next to `MirrorColors`), so features outside `home/` don't depend on it. Coordinate with the avatar owner, who owns the Home screen.
     - **Note (2026-12-27):** `core/widgets/root_shell.dart` also imports `home_design.dart`, so it isn't only the supplement strip. How to organize the dark palette (where it lives, what it's called, which files use it) is for the avatar owner to decide; nothing was changed.
