@@ -15,7 +15,7 @@ from auth.identity import (
     IdentityError, Phone, legacy_phone_digits, normalize_email, normalize_phone,
 )
 from auth.service import (
-    send_sms_otp, send_email_otp, verify_apple_token,
+    TooManyAttempts, send_sms_otp, send_email_otp, verify_apple_token,
     verify_code, create_jwt, decode_jwt,
 )
 
@@ -23,6 +23,7 @@ router = APIRouter()
 log = logging.getLogger("auth")
 
 MSG_TOO_MANY = "请求过于频繁，请稍后再试"
+MSG_ATTEMPTS = "验证码错误次数过多，请重新获取"
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
@@ -87,6 +88,17 @@ def _limit(destination: str, request: Request) -> None:
         raise ApiError(429, "rate_limited", MSG_TOO_MANY, headers={"Retry-After": str(e.retry_after_s)})
 
 
+def _check_code(key: str, code: str) -> None:
+    """400 code_invalid for a wrong, expired or missing code; 429 code_attempts_exceeded
+    when this wrong try voided the code (auth.service.OTP_MAX_ATTEMPTS)."""
+    try:
+        ok = verify_code(key, code)
+    except TooManyAttempts:
+        raise ApiError(429, "code_attempts_exceeded", MSG_ATTEMPTS)
+    if not ok:
+        raise ApiError(400, "code_invalid", "Invalid or expired code")
+
+
 def _mask(e164: str) -> str:
     return e164[:4] + "*" * max(0, len(e164) - 6) + e164[-2:]
 
@@ -142,8 +154,7 @@ async def phone_send(req: PhoneSendReq, request: Request):
 @router.post("/phone/verify", response_model=AuthOut)
 async def phone_verify(req: PhoneVerifyReq):
     phone = _phone(req.phone)
-    if not verify_code(phone.e164, req.code):
-        raise ApiError(400, "code_invalid", "Invalid or expired code")
+    _check_code(phone.e164, req.code)
     pool = Database.pool()
     uid = await _find_phone_user(pool, phone)
     is_new = uid is None
@@ -171,8 +182,7 @@ async def email_send(req: EmailSendReq, request: Request):
 @router.post("/email/verify", response_model=AuthOut)
 async def email_verify(req: EmailVerifyReq):
     email = _email(req.email)
-    if not verify_code(email, req.code):
-        raise ApiError(400, "code_invalid", "Invalid or expired code")
+    _check_code(email, req.code)
     pool = Database.pool()
     # users.email is CITEXT, so rows stored with uppercase letters by older builds still match.
     row  = await pool.fetchrow("SELECT id FROM users WHERE email=$1", email)

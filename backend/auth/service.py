@@ -3,7 +3,7 @@ auth/service.py
 Handles: Aliyun SMS (CN), Twilio SMS (intl), Email OTP, Apple JWT, JWT tokens
 """
 
-import os, random, string, time, hashlib, hmac, base64
+import os, secrets, string, time, hashlib, hmac, base64
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -38,28 +38,40 @@ DEV_MODE    = config.env_flag(os.getenv("DEV_MODE"))   # refused in production (
 DEV_OTP     = "123456"   # 开发环境固定验证码
 
 OTP_TTL = 300   # 5 minutes
+OTP_MAX_ATTEMPTS = 5   # wrong tries per code; the last one voids it
 
-# In-memory store (swap for Redis in production)
-_otps: dict[str, tuple[str, float]] = {}
+# In-memory store, so the backend runs as a single instance: key -> [code, expires, wrong tries]
+_otps: dict[str, list] = {}
+
+
+class TooManyAttempts(Exception):
+    """The code was voided by its OTP_MAX_ATTEMPTS-th wrong try; a new one must be sent."""
 
 
 # ── OTP ───────────────────────────────────────────────────────────────────────
 
 def _gen_otp() -> str:
-    return "".join(random.choices(string.digits, k=6))
+    return "".join(secrets.choice(string.digits) for _ in range(6))
 
 def _save_otp(key: str, otp: str):
-    _otps[key] = (otp, time.time() + OTP_TTL)
+    """A new code replaces the previous one and starts with no wrong tries."""
+    _otps[key] = [otp, time.time() + OTP_TTL, 0]
 
 def verify_code(key: str, code: str) -> bool:
+    """True once for the right code. A wrong code returns False, except the
+    OTP_MAX_ATTEMPTS-th wrong try, which voids the code and raises TooManyAttempts."""
     entry = _otps.get(key)
     if not entry:
         return False
-    stored, expires = entry
+    stored, expires, wrong = entry
     if time.time() > expires:
         del _otps[key]
         return False
-    if stored != code:
+    if not hmac.compare_digest(stored.encode(), code.encode()):
+        entry[2] = wrong + 1
+        if entry[2] >= OTP_MAX_ATTEMPTS:
+            del _otps[key]
+            raise TooManyAttempts()
         return False
     del _otps[key]
     return True
@@ -82,7 +94,7 @@ async def send_sms_otp(phone: Phone) -> str:
 
 
 async def _aliyun(number: str, otp: str):
-    nonce = "".join(random.choices(string.ascii_letters + string.digits, k=16))
+    nonce = secrets.token_hex(8)
     ts    = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     params = {
         "AccessKeyId":     ALIYUN_KEY_ID,
