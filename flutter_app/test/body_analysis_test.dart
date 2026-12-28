@@ -90,6 +90,21 @@ void main() {
     });
   });
 
+  test('BodyPhoto.fromJson reads the storage key GET /photos returns', () {
+    final p = BodyPhoto.fromJson({
+      'id': 'aaaaaaaa-0000-0000-0000-000000000001',
+      'user_id': '11111111-1111-1111-1111-111111111111',
+      'angle': 'front',
+      'storage_key': 'photos/11111111-1111-1111-1111-111111111111/'
+          'aaaaaaaa-0000-0000-0000-000000000001.jpg',
+      'llm_analysis': null,
+      'created_at': '2026-12-28T03:30:00Z',
+    });
+    expect(p.remoteUrl,
+        'photos/11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-0000-0000-000000000001.jpg');
+    expect(p.angle, PhotoAngle.front);
+  });
+
   test('photo angles have a label and a hint in both languages', () {
     for (final angle in PhotoAngle.values) {
       expect(photoAngleLabel(zh, angle), isNot(photoAngleLabel(en, angle)));

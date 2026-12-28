@@ -114,7 +114,7 @@ class BodyPhoto {
   final String                userId;
   final PhotoAngle            angle;
   final File?                 localFile;   // before upload
-  final String?               remoteUrl;   // after upload
+  final String?               remoteUrl;   // after upload: the server's storage key, not a URL
   final PhotoAnalysisResult?  analysis;
   final DateTime              createdAt;
 
@@ -132,7 +132,7 @@ class BodyPhoto {
     id:        j['id']      as String,
     userId:    j['user_id'] as String,
     angle:     PhotoAngleLabel.fromString(j['angle'] as String),
-    remoteUrl: j['file_path'] as String?,
+    remoteUrl: j['storage_key'] as String?,
     analysis:  j['llm_analysis'] != null
         ? PhotoAnalysisResult.fromJson(j['llm_analysis'] as Map<String, dynamic>)
         : null,
