@@ -95,6 +95,8 @@ A map of what is yours, what is waiting for you, and what changed around your co
 | python-multipart | 0.0.9 | Photo uploads, form fields |
 | tzdata | 2026.5 | IANA timezone database for `zoneinfo` (Windows and slim Docker images ship none) |
 | phonenumbers | 9.0.42 | Phone validation and E.164 normalization (Python port of Google's libphonenumber) |
+| alibabacloud-oss-v2 | 1.4.2 | Aliyun OSS, Aliyun's official Python SDK (V2): photo storage with `STORAGE_BACKEND=oss` (since 2026-12-28) |
+| alibabacloud-credentials | 1.0.13 | ECS RAM role credentials for OSS (the V2 SDK has no RAM role provider of its own) |
 
 Runtime: **Python 3.12** in the [Dockerfile](backend/Dockerfile). Both local venvs were built with **Python 3.14.2**. Postgres image: `postgres:16-alpine`. Test-only packages (`pytest`, `pytest-asyncio`, pinned) are in `backend/requirements-dev.txt`, which includes `requirements.txt` via `-r`. Never add them to `requirements.txt`, which the Docker image installs.
 
@@ -130,6 +132,7 @@ Not present: `flutter_unity_widget`. [BRIDGE_SPEC.md](unity_project/BRIDGE_SPEC.
 | Twilio | OTP to every other country (sent E.164) | `DEV_MODE=false` and phone login outside CN |
 | SendGrid | Email OTP | `DEV_MODE=false` and email login |
 | Apple Sign-In (`appleid.apple.com/auth/keys`) | Verify identity tokens | Apple login. Always live, no dev bypass |
+| Aliyun OSS | Store body photos (private bucket, SSE AES256, RAM role) | Only with `STORAGE_BACKEND=oss` (since 2026-12-28; the default `local` keeps them under `UPLOAD_DIR`). No bucket exists yet |
 | Anthropic API | Estimate body proportions from photos | Only with `PHOTO_ANALYSIS_PROVIDER=anthropic` (since 2026-12-28; the default `disabled` sends photos nowhere). Without a key each analysis is stored with status `unavailable` |
 
 ---
@@ -193,7 +196,11 @@ All of these are listed in [backend/.env.example](backend/.env.example); `tests/
 | `PHOTO_ANALYSIS_PROVIDER` | `disabled` | optional | Where body photos are sent for analysis (since 2026-12-28): `disabled` (nowhere; each analysis is stored with status `disabled`) or `anthropic`. Any other value stops the backend at startup |
 | `ANTHROPIC_API_KEY` | — | with `anthropic` | Without it, photo analysis is stored with status `unavailable` |
 | `VISION_MODEL` | `claude-haiku-4-5-20251001` | optional | Model ID for photo analysis (Claude Haiku 4.5, still active). Stored per analysis in `body_analyses.model` |
-| `UPLOAD_DIR` | `uploads` | optional | Photos go on local disk, relative to the CWD |
+| `STORAGE_BACKEND` | `local` | optional | Where body photos are stored (since 2026-12-28): `local` (files under `UPLOAD_DIR`) or `oss` (Aliyun OSS). Any other value stops the backend at startup |
+| `UPLOAD_DIR` | `uploads` | `local` | The photo folder, relative to the CWD. Photos sit at their key's path, `photos/{user_id}/{photo_id}.jpg` |
+| `OSS_REGION`, `OSS_BUCKET` | none | `oss` | E.g. `cn-hangzhou` and the bucket name. The backend refuses to start with `oss` without them |
+| `OSS_ENDPOINT` | the region's public endpoint | optional | On ECS use the internal one, e.g. `oss-cn-hangzhou-internal.aliyuncs.com` |
+| `OSS_RAM_ROLE_NAME` | the instance's role | optional | The ECS RAM role used for OSS. There is no AccessKey setting: credentials come only from the role |
 | `AUTH_SEND_LIMIT_IP_PER_MINUTE`, `AUTH_SEND_LIMIT_IP_PER_HOUR` | `5` / `20` | optional | Per-client-IP limit on sending codes. Raise only for automated test runs from one IP (§7) |
 
 ### 2.3 Flutter app
@@ -248,7 +255,9 @@ git ls-files --eol | grep w/crlf          # should print nothing
 │   ├── routers/                   One file per resource; SQL inline in handlers
 │   │   ├── users.py  sessions.py  photos.py  logs.py  predict.py  coach.py  challenge.py
 │   ├── services/
-│   │   ├── photo_service.py       Disk writes, body_photos and body_analyses SQL
+│   │   ├── photo_service.py       body_photos and body_analyses SQL; save_photo stores through storage/
+│   │   ├── storage/               PhotoStorage interface (base.py: keys, put/get/delete/delete_prefix),
+│   │   │                          chosen by STORAGE_BACKEND: local.py (files), oss.py (Aliyun OSS)
 │   │   └── analysis/              PhotoAnalyzer interface (base.py), chosen by PHOTO_ANALYSIS_PROVIDER:
 │   │                              disabled.py (sends nothing), anthropic.py (Claude vision call,
 │   │                              image type sniffing, reply parsing)
@@ -259,7 +268,7 @@ git ls-files --eol | grep w/crlf          # should print nothing
 │   ├── migrate.py                 Migration runner: python -m migrate status | up | baseline
 │   ├── migrations/                0001_baseline.sql, 0002_…: the schema, one numbered file per change
 │   ├── api.http                   VS Code REST Client samples
-│   └── uploads/                   User body photos (gitignored; keep it that way)
+│   └── uploads/                   Body photos with STORAGE_BACKEND=local, at photos/{user_id}/… (gitignored; keep it that way)
 ├── flutter_app/lib/
 │   ├── main.dart                  ProviderScope → MaterialApp.router
 │   ├── core/
@@ -355,7 +364,7 @@ The files in [backend/migrations/](backend/migrations/) are the single source of
 |---|---|---|
 | `users` | `id UUID`, `phone UNIQUE`, `email CITEXT UNIQUE`, `apple_id UNIQUE`, `display_name`, `locale DEFAULT 'zh'`, `gender`, `height_cm`, `birth_year SMALLINT`, `goal`, `start_weight_kg`, `onboarded_at`, `terms_accepted_at`, `target_avatar_params JSONB`, `challenge_goal JSONB`, `challenge_start_date DATE`, timestamps | CHECK: at least one of phone/email/apple_id. Profile values are checked by the API, not the database (§6 "Profile and onboarding"). `locale` can be set with `PATCH /users/me` (`zh`/`en`); the app doesn't send it yet (its language stays in device prefs) |
 | `sessions` | `user_id → users`, `body_data JSONB NOT NULL`, `avatar_params JSONB NOT NULL`, `activity_data JSONB`, `thumbnail_url`, `created_at` | Index `(user_id, created_at DESC)`. The core "check-in" record |
-| `body_photos` | `user_id`, `session_id → sessions (nullable)`, `angle ∈ {front,side,back}`, `file_path`, `llm_analysis JSONB` | `session_id` is never set. `llm_analysis` is **legacy**: no longer written or read since 2026-11-14, old rows kept (all `{}`) |
+| `body_photos` | `user_id`, `session_id → sessions (nullable)`, `angle ∈ {front,side,back}`, `storage_key` (was `file_path` until 0003, 2026-12-28), `llm_analysis JSONB` | `storage_key` is `photos/{user_id}/{photo_id}.jpg` in the storage backend; rows from before 0003 keep their old file paths. `session_id` is never set. `llm_analysis` is **legacy**: no longer written or read since 2026-11-14, old rows kept (all `{}`) |
 | `body_analyses` | `user_id`, `created_at`, `status ∈ {ok,unavailable,failed,disabled}` (`disabled` since 0002, 2026-12-28), `model`, `photo_ids uuid[]`, four nullable `*_norm` proportions, `detail` | One row per photo analysis run. Contract in §6 |
 | `session_summary` (view) | flattens weight/body-fat/waist/workout_type | Unused by code |
 | `workout_logs` | `type`, `sub_type`, `duration_min`, `intensity`, `with_weight`, `muscle_group`, `sets JSONB`, `estimated_kcal`, `logged_at` | |
@@ -404,7 +413,7 @@ Formats:
 | `POST /photos/upload` | multipart, `front`/`side`/`back` files (≤10 MB, jpeg/png/webp/heic) | `{photo_ids[]}` |
 | `POST /photos/analyze` | form `photo_ids` (repeated) | The stored `body_analyses` record (§6 contract). **200 even when the analysis failed** (check `status`); 404 unknown photos; 422 malformed IDs |
 | `GET /photos/analysis/latest` | optional `?status=ok\|unavailable\|failed\|disabled` | The user's most recent analysis record; 404 if none |
-| `GET /photos?session_id=` | — | `{photos[]}` (`file_path` is a server-local path; no static serving) |
+| `GET /photos?session_id=` | — | `{photos[]}` (`storage_key` is the key in the storage backend, not a URL; photos are never served) |
 | `POST /logs/workout` | `{type, sub_type, duration_min, intensity, with_weight, muscle_group?, sets?, estimated_kcal?}` | 201 `{id}` |
 | `POST /logs/diet` | `{meal, food_name, grams?, calories, protein_g?, entry_method}` | 201 `{id}` |
 | `POST /logs/sleep` | `{date, bedtime, wake_time, quality, source}`; `bedtime`/`wake_time` offset-aware | 201 `{id}` created / 200 `{id}` same-day row updated |
@@ -452,7 +461,7 @@ Riverpod API styles are mixed: legacy `StateNotifier`, `Notifier`, `AsyncNotifie
 
 ### Backend configuration
 
-Environment variables only (§2.2). `load_dotenv()` runs at the top of `main.py`. Since 2026-12-27, `config.settings()` (called when `main.py` is imported) reads and checks `APP_ENV`, `JWT_SECRET`, `DEV_MODE`, `CORS_ORIGINS` and (since 2026-12-28) `PHOTO_ANALYSIS_PROVIDER` and raises `ConfigError` listing every problem; `APP_ENV=production` adds the production checks. The other variables are still read at import time as module globals in `auth/service.py`, `auth/rate_limit.py`, `services/analysis/anthropic.py` and `photo_service.py`. There is no logging configuration.
+Environment variables only (§2.2). `load_dotenv()` runs at the top of `main.py`. Since 2026-12-27, `config.settings()` (called when `main.py` is imported) reads and checks `APP_ENV`, `JWT_SECRET`, `DEV_MODE`, `CORS_ORIGINS` and (since 2026-12-28) `PHOTO_ANALYSIS_PROVIDER`, `STORAGE_BACKEND`, `UPLOAD_DIR` and the `OSS_*` settings and raises `ConfigError` listing every problem; `APP_ENV=production` adds the production checks. The other variables are still read at import time as module globals in `auth/service.py`, `auth/rate_limit.py` and `services/analysis/anthropic.py`. `services.storage.get_storage()` builds the storage backend once from the settings. There is no logging configuration.
 
 ### Login identifiers and send limits (since 2026-10-27)
 
@@ -643,6 +652,16 @@ Environment variables only (§2.2). `load_dotenv()` runs at the top of `main.py`
 >   - Tested in `test/records_l10n_test.dart` (the "avatar" tests).
 > - You may want to own or adjust these mappings later. Body fat is not mapped at all today.
 
+### Photo storage (since 2026-12-28)
+
+Photo bytes go through `services/storage/` (`PhotoStorage`: `put`, `get`, `delete`, `delete_prefix`); `body_photos.storage_key` holds the key.
+
+- **Keys:** `photos/{user_id}/{photo_id}.jpg` (`photo_key`), whatever the image type (the analyzer reads the type from the bytes). All of a user's photos start with `user_prefix(user_id)`, so `delete_prefix` removes them in one call; nothing calls it yet (account deletion will). Keys with empty, `.` or `..` segments or backslashes are refused, and a prefix must end with `/`.
+- **Upload:** `photo_service.save_photo` stores the photo, then inserts its row; if the insert fails, the photo is deleted again.
+- **`local`** (default): files under `UPLOAD_DIR` at the key's path. For development and a single server.
+- **`oss`:** Aliyun OSS through the official V2 SDK. Every object is written with `x-oss-server-side-encryption: AES256`; no URLs are made (no presigning, no public ACL). Credentials come only from the ECS instance's RAM role (`alibabacloud-credentials`), fetched on the first request and refreshed by that library. The SDK is synchronous, so each call runs in a worker thread.
+- **Before switching a deployment to `oss`** (no bucket exists yet): create a private bucket in the deployment's region with block public access on and default server-side encryption (AES256); give the ECS instance a RAM role whose policy allows only `oss:PutObject`, `oss:GetObject`, `oss:DeleteObject` and `oss:ListObjects` on that bucket; set `STORAGE_BACKEND=oss`, `OSS_REGION`, `OSS_BUCKET`, and the internal `OSS_ENDPOINT`. Photos already under `UPLOAD_DIR` are not copied over.
+
 ### Prediction (since 2026-12-05)
 
 `GET /predict?weeks=N` (`backend/routers/predict.py`). The pure function `predict_metrics(rows, tz, weeks, today)` does the maths and `tests/test_predict.py` covers it. Every limit is a named constant at the top of the file.
@@ -781,14 +800,15 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Suite | Location | Status (run 2026-10-12) |
 |---|---|---|
 | Backend unit | `backend/tests/test_auth.py`, 8 tests | **8 pass** with `DEV_MODE=true` and with `DEV_MODE=false` (since 2026-12-27, §8.2 #5). The send tests patch `auth.router.send_*_otp` and check the send was awaited with the normalized phone or email. Since 2026-12-27 also `/health`: 200 with the fake pool, 503 when the pool isn't connected, the query fails or it hangs |
-| Backend release blockers (unit, 2026-12-27) | `test_config.py` 46, `test_otp.py` 11, `test_provider_errors.py` 9, `test_apple_email_race.py` 2, `test_env_example.py` 2 | **70 pass**: the startup settings check (missing or unknown `APP_ENV`, missing `JWT_SECRET`, and each production refusal, all listed at once; since 2026-12-28 `PHOTO_ANALYSIS_PROVIDER`: unset or blank is `disabled`, unknown values refused); 5 wrong codes void a code (endpoint sequence 4×400, 429, then the right code 400) and a new code resets the count; provider failures with the number or address in their error text return and log none of it; an Apple email taken between the check and the insert; every variable the backend reads is in `.env.example` |
+| Backend release blockers (unit, 2026-12-27) | `test_config.py` 56, `test_otp.py` 11, `test_provider_errors.py` 9, `test_apple_email_race.py` 2, `test_env_example.py` 2 | **80 pass**: the startup settings check (missing or unknown `APP_ENV`, missing `JWT_SECRET`, and each production refusal, all listed at once; since 2026-12-28 `PHOTO_ANALYSIS_PROVIDER`: unset or blank is `disabled`, unknown values refused; `STORAGE_BACKEND`: unset is `local`, `oss` needs `OSS_REGION` and `OSS_BUCKET`, unknown values refused); 5 wrong codes void a code (endpoint sequence 4×400, 429, then the right code 400) and a new code resets the count; provider failures with the number or address in their error text return and log none of it; an Apple email taken between the check and the insert; every variable the backend reads is in `.env.example` |
 | Backend integration | `backend/tests/integration/test_api_integration.py`, 43 tests | **43 pass** against a live server and a disposable Postgres database (2026-11-16: checks for `predict_not_enough_data`, `challenge_not_set`, and code + params on coach cards). 2026-12-10: the 5 supplement-reminder tests were removed with the reminder fields |
 | Backend timezone rules | `backend/tests/integration/test_timezone_rules.py`, 17 tests | **17 pass** (2026-12-05) in-process with a frozen clock against the same disposable database. The 7 predict tests cover: same local day → 400, local vs UTC day, a 2-day trend, and 422 without `X-Timezone` or with `weeks` out of range. Before the fix (at `a62d365`), the same-day test failed with 200 and 13.1 kg, reproducing §8.2 #18 |
 | Backend predict (unit) | `backend/tests/test_predict.py`, 28 tests | **28 pass** (2026-12-05): local-day grouping, the 7-day/90-day rules, outliers at either end, caps, output ranges, null metrics, a 20-day-old baseline and horizon, confidence, and the §8.2 #18 same-day example (no DB) |
 | Backend login identifiers (unit) | `backend/tests/test_identity.py`, 45 tests | **45 pass**: phone and email rules, legacy forms, SMS routing, rate limiter (no DB) |
 | Backend login identifiers (integration) | `backend/tests/integration/test_auth_identity.py`, 41 tests | **41 pass** in-process against the disposable database: routes, 422/429, legacy rows, collisions |
 | Backend photo analysis (unit) | `backend/tests/test_photo_analysis.py`, 29 tests | **29 pass**: image type detection, reply parsing, every outcome, using a fake Anthropic client (no network, no cost). Since 2026-12-28: every provider has an analyzer, and `disabled` neither calls the client nor opens the photos |
-| Backend photo analysis (integration) | `backend/tests/integration/test_photo_analysis_api.py`, 10 tests | **10 pass** in-process against the disposable database (needs `body_analyses`, i.e. the migrations applied); uploads go to a temp dir. Each test sets `PHOTO_ANALYSIS_PROVIDER` itself. Since 2026-12-28: with `disabled` the photos are kept, nothing is sent, and a `disabled` row is stored and found by `?status=disabled` |
+| Backend photo storage (unit, 2026-12-28) | `backend/tests/test_photo_storage.py`, 38 tests | **38 pass**: key format and refused keys and prefixes; the same contract on the local backend and on OSS against a fake of the SDK client (put/get/replace, missing photo, quiet delete, `delete_prefix` removing one user's photos only, not a user whose id shares the first characters); OSS writes with SSE AES256 and no ACL, closes the body, raises errors other than `NoSuchKey`, lists by prefix and deletes in batches of 1000; building the OSS backend makes no network call and uses the RAM role on first use |
+| Backend photo analysis (integration) | `backend/tests/integration/test_photo_analysis_api.py`, 11 tests | **11 pass** in-process against the disposable database (needs `body_analyses`, i.e. the migrations applied); photos are stored locally in a temp dir. Since 2026-12-28 also: each upload is stored under `photos/{user_id}/{photo_id}.jpg`, with that key in its row. Each test sets `PHOTO_ANALYSIS_PROVIDER` itself. Since 2026-12-28: with `disabled` the photos are kept, nothing is sent, and a `disabled` row is stored and found by `?status=disabled` |
 | Backend API error codes | `backend/tests/test_api_errors.py`, 4 tests | **4 pass**: `{detail, code}` shape and headers; plain `HTTPException` and validation errors unchanged |
 | Backend coach cards (2026-11-16) | `backend/tests/test_coach_cards.py`, 11 tests | **11 pass**: every card's code and params, the exact Chinese title/body, sort order, JSON shape, and the full set of codes (no DB) |
 | Backend profile rules (unit, 2026-12-06) | `backend/tests/test_profile_rules.py`, 46 tests | **46 pass**: the minimum age, the birth-year range, nickname cleaning, and the `PATCH /users/me` model (only fields sent, unknown fields including `target_avatar_params`, clearing, every range boundary, enums, `locale`) (no DB) |
@@ -796,7 +816,7 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Backend deleted accounts (integration, 2026-12-27) | `backend/tests/integration/test_deleted_user.py`, 32 tests | **32 pass** in-process against the disposable database: a token for a deleted account gets 401 on each of the 29 authenticated routes (31 of the 32 tests failed before the fix), every authenticated route is in that list, and a non-UUID subject or a token without `Bearer ` gets 401 |
 | Backend supplement plan (unit, 2026-12-10) | `backend/tests/test_supplement_plan.py`, 39 tests | **39 pass**: name cleaning and matching (case, spaces, `casefold`, no label mapping), the limits, and the request models (default days, sorting, boundaries, unknown fields, no clearing) (no DB) |
 | Backend supplement plan (integration, 2026-12-10) | `backend/tests/integration/test_supplement_plan_api.py`, 45 tests | **45 pass** in-process against the disposable database: plan CRUD, duplicates ignoring case and spaces, the limit of 20, another user's id (404), 401/422; `/supplements/today` frozen at 23:30 Monday in New York (Tuesday in UTC): the local weekday, a Sunday-night log not counting, name matching; `supplement_logs` without the reminder columns; the plan's constraints in a database built by the migrations (since 2026-12-27; the upgrade from the old `supplement_logs` is no longer tested, as every database is past it). Mutation checks (UTC date, UTC weekday, exact names, no limit) each fail tests |
-| Flutter | `test/body_analysis_test.dart`, `login_identity_test.dart`, `api_http_test.dart`, `home_provider_error_test.dart`, 46 tests | **46 pass** (2026-12-28: the `disabled` status and its label in both languages, and a distinct label for every status). `login_identity_test.dart` (29) also checks the country pinyin keys (format, 德国 `de guo`, 中国 `zhong guo`) and the list order in both languages (德国 before 中国 in Chinese; the 阿 countries in pinyin order; English unchanged) |
+| Flutter | `test/body_analysis_test.dart`, `login_identity_test.dart`, `api_http_test.dart`, `home_provider_error_test.dart`, 47 tests | **47 pass** (2026-12-28: the `disabled` status and its label in both languages, a distinct label for every status, and `BodyPhoto` reading `storage_key`). `login_identity_test.dart` (29) also checks the country pinyin keys (format, 德国 `de guo`, 中国 `zhong guo`) and the list order in both languages (德国 before 中国 in Chinese; the 阿 countries in pinyin order; English unchanged) |
 | Flutter i18n (2026-11-15) | `test/l10n_test.dart` (ARB parity, Chinese-literal check, locale resolution, persistence, runtime switch) and `test/error_text_test.dart` (code → text in both languages, response parsing, fallbacks), 23 tests | **23 pass** |
 | Flutter smoke test (2026-11-15) | `flutter_app/test/widget_test.dart`, 2 tests | **2 pass**: pumps the real app root (`AppSession` since 2026-12-10, before that `MirrorApp` in a `ProviderScope`) and checks a signed-out start shows the login screen, in Chinese and in English. Replaced the counter template, which didn't compile |
 | Flutter stored log values (2026-11-15) | `test/log_values_test.dart`, 16 tests | **16 pass**: exact stored values, backend CHECK/`coach.py` agreement, labels in both languages, and each log sheet saved in English sends the Chinese value. Since 2026-12-22: typed workout names under "Other" match preset sub-types in either language |
@@ -809,8 +829,8 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Flutter supplement plan (2026-12-10) | `test/supplement_plan_test.dart`, 23 tests | **23 pass**: the API model, typed preset names in both languages ("creatine " → 肌酸), the error codes' text, the plan screen in English and Chinese (list, add, edit, delete, duplicate, limit, no day) with no overflow at font scale 2.0, reloading on return to the foreground, and the Me row's count |
 | Flutter today's supplements (2026-12-10) | `test/today_supplements_test.dart`, 22 tests | **22 pass**: the Home prompt (only today's not logged, both languages, hidden and not blocking taps when empty or failed, font scale 2.0), tapping it opens the sheet with that item and saving removes it; the sheet's TODAY · PLANNED section, typed preset names, one entry per name, no reminder controls or fields; the plan screen's LOG |
 | Backend migrations (unit, 2026-12-27) | `backend/tests/test_migrate.py`, 17 tests | **17 pass**: file names, version order, gaps and duplicates, other files ignored, checksums (CRLF reads as LF, any other change counts) (no DB) |
-| Backend migrations (integration, 2026-12-27) | `backend/tests/integration/test_migrations.py`, 22 tests | **22 pass** (since 2026-12-28 also: 0002 accepts `disabled`, still refuses other statuses and values on a `disabled` row) in throwaway databases next to `3dmirror_test`: `up` builds an empty database and records each file, a second run applies nothing, only new files run, a failing file is rolled back with nothing recorded, an edited applied file and a database ahead of the code are refused (a CRLF copy is not an edit), an untracked database with tables is refused, two runners at once apply each file once, a database built by `up` has `3dmirror_test`'s schema; `baseline` records 0001 without running it and refuses a differing schema (an extra column, a missing constraint), an empty or already tracked database; the startup check passes, refuses pending migrations (naming the file and command, without migrating) and an untracked database, warns when ahead, and the app itself refuses to start on an empty database and starts once migrated |
-| **Backend total** (2026-12-28) | `pytest tests` with the integration environment variables set | **546 pass, 0 fail** (297 unit, 249 integration). The 297 unit tests also pass with `DEV_MODE=false` |
+| Backend migrations (integration, 2026-12-27) | `backend/tests/integration/test_migrations.py`, 23 tests | **23 pass** (since 2026-12-28 also: 0002 accepts `disabled`, still refuses other statuses and values on a `disabled` row; 0003 renames `file_path` to `storage_key` keeping the values) in throwaway databases next to `3dmirror_test`: `up` builds an empty database and records each file, a second run applies nothing, only new files run, a failing file is rolled back with nothing recorded, an edited applied file and a database ahead of the code are refused (a CRLF copy is not an edit), an untracked database with tables is refused, two runners at once apply each file once, a database built by `up` has `3dmirror_test`'s schema; `baseline` records 0001 without running it and refuses a differing schema (an extra column, a missing constraint), an empty or already tracked database; the startup check passes, refuses pending migrations (naming the file and command, without migrating) and an untracked database, warns when ahead, and the app itself refuses to start on an empty database and starts once migrated |
+| **Backend total** (2026-12-28) | `pytest tests` with the integration environment variables set | **596 pass, 0 fail** (345 unit, 251 integration). The 345 unit tests also pass with `DEV_MODE=false` |
 | Flutter exercise and food libraries (2026-12-22) | `test/library_labels_test.dart`, 14 tests; `test/library_screens_test.dart`, 19 tests | **33 pass**: since 2026-12-27 the library's muscle-group chips start at the page margin when they fit and scroll when they don't (§8.2 #33). Also: every entry has a unique English label and its Chinese label is the stored name; search in either language; typed food labels give the Chinese name. On screen (Pixel 8 size): the library and the workout picker in both languages, the diet sheet saving 鸡胸肉 / 香蕉 for English labels and an edited name as typed, the "Other" suggestion (not tapped → 其他 as typed; tapped → 球类 / 乒乓球), no overflow while a sheet opens, and the library Back link fitting beside the centred title at font scale 2.0 in both languages |
 | Flutter log sheets on a phone (2026-12-22) | `test/log_sheets_layout_test.dart`, 32 tests | **32 pass**: the five log sheets at Pixel 8 size in both languages at font scale 1.0 and 2.0, stepped through their states, with no overflow; every workout type chip on screen; the calorie row on one line when it fits (label left, Edit right) and wrapped otherwise; the sleep duration box at full width |
 | Flutter chips (2026-12-27) | `test/mirror_chip_test.dart`, 2 tests | **2 pass**: tapping the gap after a chip's text selects that chip (failed before the fix, §8.2 #29), and tapping the next chip still selects the next one |
@@ -818,7 +838,7 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Flutter release config (2026-12-27) | `test/api_config_test.dart` 6, `test/android_manifest_test.dart` 1, `test/no_print_test.dart` 1 | **8 pass**: only `api_config.dart` reads `API_BASE_URL`; the release rule (https with a host; unset, http, other schemes, no host and garbage refused); no check outside release builds; `INTERNET` in the main manifest; no `print`/`debugPrint` in `lib/`. The Gradle check was verified with real release builds (commit `1b2b0a8`) |
 | Flutter bundled fonts (2026-12-27) | `test/bundled_fonts_test.dart`, 6 tests | **6 pass**: every `MirrorFonts` family declared once with its file at the expected length, each text style's weight equal to its file's weight, `kBarlow` refusing unbundled weights, the four OFL licences present and registered, nothing importing `google_fonts`. On the emulator, the main build (`google_fonts`) and the bundled build were pixel-identical below the status bar on Home, Me, Challenge, Coach and the login screen, in English and Chinese at font scale 1.0 and 2.0 (20 pairs) |
 | Flutter session storage (2026-12-28) | `test/session_store_test.dart`, 4 tests, plus `android_manifest_test.dart` (`allowBackup="false"`) | **5 pass**: signing in writes nothing to SharedPreferences; sign-out clears the token, user id and onboarded marker; a session an older build left in SharedPreferences opens on login; a secure-storage session opens past it. Tests seed sessions with `test/support/fake_session.dart` (`seedSession`), which mocks both stores |
-| **Flutter total** | `flutter test` | **318 pass, 0 fail** (2026-12-28) |
+| **Flutter total** | `flutter test` | **319 pass, 0 fail** (2026-12-28) |
 | iOS/macOS | `RunnerTests.swift` | Xcode template stubs |
 
 **Run backend unit tests:**
@@ -995,7 +1015,7 @@ All verified by the integration tests in §7.
 - **Predict:** the same-day extrapolation and made-up defaults are resolved (#18, 2026-12-05). Remaining: it reads only `sessions`, so `body_snapshots` measurements are never used.
 - **Target avatar** is saved via `PUT /coach/target` but never loaded back. `/users/me` returns it and nothing reads it.
 - **Workout duplication:** strength workouts from the FAB send `duration_min: 0`. Home streak and week dots ignore FAB workouts entirely because they read sessions.
-- `photo_service.link_photos_to_session` is never called, so `body_photos.session_id` is always NULL and `GET /photos?session_id=` never matches. Photos are stored but never served (no static route); `BodyPhoto.remoteUrl` holds a server filesystem path.
+- `photo_service.link_photos_to_session` is never called, so `body_photos.session_id` is always NULL and `GET /photos?session_id=` never matches. Photos are stored but never served (no static route); `BodyPhoto.remoteUrl` holds the storage key (since 2026-12-28), not a URL, and `listPhotos` is never called.
 - `GET /sessions/{id}` with a non-UUID id returns a 500 (asyncpg cast error) instead of a 404.
 
 ### 8.3 Incomplete features
@@ -1012,7 +1032,7 @@ All verified by the integration tests in §7.
   - The OTP store, attempt counts and rate-limit counters are in memory: not shared across instances and lost on restart.
 - JWT: 90-day expiry, no refresh or revocation. Since 2026-12-27 a deleted account's token is refused (401). Since 2026-12-28 it is kept in secure storage (Keystore/Keychain) and Android backup is off.
 - CORS: since 2026-12-27 only the origins in `CORS_ORIGINS` (none by default); `*` is refused in production.
-- Body photos (sensitive biometric data) sit unencrypted on local disk, with no delete endpoint and no retention policy. `uploads/` is gitignored; keep real images out of the repo.
+- Body photos (sensitive biometric data) have no delete endpoint and no retention policy (`delete_prefix(user_prefix(user_id))` exists for that, unused yet). With `STORAGE_BACKEND=local` (the default) they sit unencrypted on local disk; `oss` stores them encrypted in a private bucket, but no bucket exists yet. `uploads/` is gitignored; keep real images out of the repo.
 
 ### 8.5 Code smells and inconsistencies
 
