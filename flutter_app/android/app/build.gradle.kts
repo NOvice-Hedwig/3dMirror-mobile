@@ -1,3 +1,6 @@
+import java.net.URI
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -41,4 +44,30 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// Release builds must point at an https API:
+//   flutter build apk --release --dart-define=API_BASE_URL=https://api.example.com
+// Flutter passes the defines as the `dart-defines` property: comma-separated, each one
+// base64-encoded "NAME=value". Same rule as releaseApiProblem() in
+// lib/core/config/api_config.dart. Read here, at configuration time, so the task itself
+// doesn't touch `project`.
+val releaseApiBaseUrl: String? =
+    (project.findProperty("dart-defines") as String?)
+        ?.split(",")
+        ?.filter { it.isNotBlank() }
+        ?.map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+        ?.firstOrNull { it.startsWith("API_BASE_URL=") }
+        ?.removePrefix("API_BASE_URL=")
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    val url = releaseApiBaseUrl
+    doFirst {
+        val uri = url?.let { runCatching { URI(it) }.getOrNull() }
+        if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrEmpty()) {
+            throw GradleException(
+                "Release builds need --dart-define=API_BASE_URL=https://<host> " +
+                    "(got ${url?.let { "\"$it\"" } ?: "none"})")
+        }
+    }
 }
