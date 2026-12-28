@@ -205,7 +205,8 @@ flutter run --dart-define=API_BASE_URL=http://localhost:8000     # iOS simulator
 flutter run                                                       # Android emulator → defaults to http://10.0.2.2:8000
 ```
 
-- `API_BASE_URL` is read via `String.fromEnvironment` in **nine places**, all `services/api/*_api.dart` files. They all default to the Android-emulator host.
+- `API_BASE_URL` is read once, as `kApiBaseUrl` in [lib/core/config/api_config.dart](flutter_app/lib/core/config/api_config.dart) (since 2026-12-27; it used to be read in each of the nine `services/api/*_api.dart` files). Without it, debug and profile builds use the Android-emulator host.
+- **Release builds need an https `API_BASE_URL` (since 2026-12-27):** `flutter build apk --release --dart-define=API_BASE_URL=https://api.example.com`. Without it, or with `http://`, the Android build stops in `preReleaseBuild` with "Release builds need --dart-define=API_BASE_URL=https://<host>" ([build.gradle.kts](flutter_app/android/app/build.gradle.kts)), and a release app built some other way (e.g. iOS) refuses to start (`checkReleaseApiConfig()`, first in `main()`). The main Android manifest now has the `INTERNET` permission, which release builds were missing.
 - Fonts come from `google_fonts` at runtime, so you **don't** need the `assets/fonts/` steps in the README. A device needs network on first launch.
 - Apple Sign-In: add the capability in Xcode (`ios/Runner.xcworkspace`) and match `APPLE_BUNDLE_ID`. The Android `applicationId` is still the template `com.example.mirror_3d` ([build.gradle.kts](flutter_app/android/app/build.gradle.kts) TODOs).
 - **Logging in locally (`DEV_MODE=true`):**
@@ -326,7 +327,7 @@ From home: FAB log sheets (workout, diet, sleep, health, supplements), `/predict
 - Wraps everything in a `SessionRecord` and calls `SessionApi.instance.create()`.
 
 **2. API client.** [session_api.dart:23](flutter_app/lib/services/api/session_api.dart#L23)
-`POST {API_BASE_URL}/sessions` with headers `Authorization: Bearer <jwt>` and `X-User-Id` (the backend ignores this one). The body is `SessionRecord.toJson()`. It leaves three `print()` debug lines behind.
+`POST {API_BASE_URL}/sessions` with headers `Authorization: Bearer <jwt>` and `X-User-Id` (the backend ignores this one). The body is `SessionRecord.toJson()`. (Its three `print()` debug lines, which logged the response body, were removed on 2026-12-27.)
 
 **3. API.** [routers/sessions.py](backend/routers/sessions.py) `create_session`
 - `Depends(current_user)` validates the JWT first (401 on a bad token) and yields `sub`, the user id. The `user_id` in the body is required by the schema but ignored.
@@ -807,7 +808,8 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Flutter log sheets on a phone (2026-12-22) | `test/log_sheets_layout_test.dart`, 32 tests | **32 pass**: the five log sheets at Pixel 8 size in both languages at font scale 1.0 and 2.0, stepped through their states, with no overflow; every workout type chip on screen; the calorie row on one line when it fits (label left, Edit right) and wrapped otherwise; the sleep duration box at full width |
 | Flutter chips (2026-12-27) | `test/mirror_chip_test.dart`, 2 tests | **2 pass**: tapping the gap after a chip's text selects that chip (failed before the fix, §8.2 #29), and tapping the next chip still selects the next one |
 | Flutter Home + menu (2026-12-27) | `test/fab_button_test.dart`, 26 tests | **26 pass** (§8.2 #32): at test-font scale 0.5 (about the default size on a phone) the circles sit on the original radius-110 fan points, unshifted, with full-size labels; in both languages at font scale 1.0 and 2.0, on a 411 dp and a 360 dp wide screen, with the button 115 dp and 24 dp from the right edge: every circle and label within 8 dp of the edges, no label overlapping another button's circle or label, and labels never smaller than at font scale 1.0; each button opens its sheet. The overlap check failed on the first fix (`f7a6527`): the Diet label over the Workout circle in English at 1.0 and 2.0, 饮食 over 运动 in Chinese at 2.0 |
-| **Flutter total** | `flutter test` | **297 pass, 0 fail** (2026-12-27) |
+| Flutter release config (2026-12-27) | `test/api_config_test.dart` 6, `test/android_manifest_test.dart` 1, `test/no_print_test.dart` 1 | **8 pass**: only `api_config.dart` reads `API_BASE_URL`; the release rule (https with a host; unset, http, other schemes, no host and garbage refused); no check outside release builds; `INTERNET` in the main manifest; no `print`/`debugPrint` in `lib/`. The Gradle check was verified with real release builds (commit `1b2b0a8`) |
+| **Flutter total** | `flutter test` | **305 pass, 0 fail** (2026-12-27) |
 | iOS/macOS | `RunnerTests.swift` | Xcode template stubs |
 
 **Run backend unit tests:**
@@ -869,8 +871,8 @@ Mutation checks (no legacy rewrite, rewriting despite a collision, bare-number m
 | Location | Comment |
 |---|---|
 | [auth_screen.dart:258](flutter_app/lib/features/auth/auth_screen.dart#L258) | `TODO: launch privacy policy / terms URL when available`. The legal consent the brief requires has no actual documents |
-| [android/app/build.gradle.kts:23](flutter_app/android/app/build.gradle.kts#L23) | `TODO: Specify your own unique Application ID` (still `com.example.mirror_3d`) |
-| [android/app/build.gradle.kts:35](flutter_app/android/app/build.gradle.kts#L35) | `TODO: Add your own signing config for the release build` |
+| [android/app/build.gradle.kts:26](flutter_app/android/app/build.gradle.kts#L26) | `TODO: Specify your own unique Application ID` (still `com.example.mirror_3d`) |
+| [android/app/build.gradle.kts:38](flutter_app/android/app/build.gradle.kts#L38) | `TODO: Add your own signing config for the release build` |
 | `linux/` and `windows/flutter/CMakeLists.txt:9` | Flutter template TODOs (ignore) |
 | README "下一步开发 (Week 4-5)" | Unity integration, `BridgeReceiver` channel, `UnityWidget` in result, history replay. **All still open** |
 
@@ -1003,7 +1005,7 @@ All verified by the integration tests in §7.
 ### 8.5 Code smells and inconsistencies
 
 - `/auth/me` and `/users/me` overlap.
-- `API_BASE_URL` plus header-building is duplicated in 9 Flutter files. There's no shared HTTP client, retry handling, 401 auto-logout, or common error type (`AuthException`, `PhotoException`, bare `Exception`).
+- Header-building is duplicated in 9 Flutter files (`API_BASE_URL` is shared since 2026-12-27). There's no shared HTTP client, retry handling, 401 auto-logout, or common error type (`AuthException`, `PhotoException`, bare `Exception`).
 - Business logic is split across client and server: avatar norms on the client, prediction and coach on the server, and predict-to-avatar mapping on the client again in `predict_screen._avatarParamsFromMetrics`.
 - `log_models.dart:87` comment says workouts are "stored as activity_data JSON in the existing sessions table (no new table)". That's false; they go to `workout_logs`.
 - Unused: `BodySnapshot` model, the `session_summary` view, riverpod codegen deps, `authProvider` and friends, `link_photos_to_session`.
@@ -1024,5 +1026,5 @@ All verified by the integration tests in §7.
 3. Avatar owner: decide where the supplement strip sits on Home (§6 "Supplement plan").
 4. Move the OTP store, attempt counts and send limits to a shared store before running more than one backend instance.
 5. Add a CI workflow that runs unit tests plus the integration suite against a Postgres service container.
-6. Centralise `API_BASE_URL` and the HTTP client in Flutter.
+6. Centralise the HTTP client and headers in Flutter.
 7. Finish the i18n batches (§6 "i18n"), including coach suggestions as `code` + `params`.

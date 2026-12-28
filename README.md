@@ -113,9 +113,10 @@ flutter pub get
 # 生成 i18n 代码
 flutter gen-l10n
 
-# 配置后端地址（开发环境）
-# 在 lib/services/api/auth_api.dart 和 session_api.dart 中
-# defaultValue 改为你的后端地址
+# 配置后端地址：用 --dart-define=API_BASE_URL=...（默认 http://10.0.2.2:8000，即 Android 模拟器访问本机）
+# 默认值在 lib/core/config/api_config.dart
+# Release 构建必须传 https 地址，否则构建失败：
+#   flutter build apk --release --dart-define=API_BASE_URL=https://你的域名
 
 # iOS 模拟器运行
 flutter run -d "iPhone 15"
