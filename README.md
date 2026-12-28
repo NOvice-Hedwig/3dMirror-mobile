@@ -33,7 +33,8 @@
 │   ├── main.py
 │   ├── database.py
 │   ├── schemas.py
-│   ├── migration.sql
+│   ├── migrate.py        # python -m migrate up
+│   ├── migrations/       # 0001_baseline.sql …
 │   ├── requirements.txt
 │   ├── Dockerfile
 │   ├── .env.example
@@ -73,8 +74,8 @@ docker run -d \
   -p 5432:5432 \
   postgres:16-alpine
 
-# 初始化数据库
-psql postgresql://mirror:mirror@localhost/mirror_db -f migration.sql
+# 初始化数据库（详见 ONBOARDING.md §2.1）
+python -m migrate up
 
 # 启动 API
 uvicorn main:app --reload --port 8000

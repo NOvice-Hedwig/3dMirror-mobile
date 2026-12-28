@@ -53,5 +53,4 @@ desktop.ini
 # ── Database dumps (schema migrations are kept) ──────────────────────────────
 *.sql
 *.dump
-!backend/migration.sql
 !**/migrations/*.sql
