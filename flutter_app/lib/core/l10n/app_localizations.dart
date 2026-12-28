@@ -823,6 +823,12 @@ abstract class S {
   /// **'请求过于频繁，请稍后再试'**
   String get errorRateLimited;
 
+  /// No description provided for @errorCodeAttemptsExceeded.
+  ///
+  /// In zh, this message translates to:
+  /// **'验证码错误次数过多，请重新获取'**
+  String get errorCodeAttemptsExceeded;
+
   /// No description provided for @errorAppleSignIn.
   ///
   /// In zh, this message translates to:

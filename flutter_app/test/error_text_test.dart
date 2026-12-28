@@ -10,7 +10,7 @@ import 'package:mirror_3d/services/api/auth_api.dart';
 // Every code the backend sends today (backend/api_errors.py users; see ONBOARDING.md §6).
 const backendCodes = [
   'phone_empty', 'phone_needs_country_code', 'phone_invalid', 'phone_not_mobile',
-  'email_empty', 'email_invalid', 'rate_limited', 'code_invalid',
+  'email_empty', 'email_invalid', 'rate_limited', 'code_invalid', 'code_attempts_exceeded',
   'sms_send_failed', 'email_send_failed', 'apple_token_invalid',
 ];
 
@@ -40,6 +40,8 @@ void main() {
     expect(errorCodeText(zh, 'email_empty'), '请输入邮箱');
     expect(errorCodeText(zh, 'email_invalid'), '邮箱格式不正确');
     expect(errorCodeText(zh, 'rate_limited'), '请求过于频繁，请稍后再试');
+    expect(errorCodeText(zh, 'code_attempts_exceeded'), '验证码错误次数过多，请重新获取');
+    expect(errorCodeText(en, 'code_attempts_exceeded'), 'Too many wrong codes. Request a new code');
   });
 
   test('unknown or missing code gives null', () {

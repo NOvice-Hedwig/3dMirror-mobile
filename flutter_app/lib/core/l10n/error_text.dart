@@ -15,6 +15,7 @@ abstract final class ErrorCode {
   static const emailInvalid          = 'email_invalid';
   static const rateLimited           = 'rate_limited';
   static const codeInvalid           = 'code_invalid';
+  static const codeAttemptsExceeded  = 'code_attempts_exceeded';
   static const smsSendFailed         = 'sms_send_failed';
   static const emailSendFailed       = 'email_send_failed';
   static const appleTokenInvalid     = 'apple_token_invalid';
@@ -37,6 +38,7 @@ String? errorCodeText(S s, String? code) => switch (code) {
   ErrorCode.emailInvalid          => s.errorEmailInvalid,
   ErrorCode.rateLimited           => s.errorRateLimited,
   ErrorCode.codeInvalid           => s.errorInvalidCode,
+  ErrorCode.codeAttemptsExceeded  => s.errorCodeAttemptsExceeded,
   ErrorCode.smsSendFailed ||
   ErrorCode.emailSendFailed       => s.errorSendFailed,
   ErrorCode.appleTokenInvalid     => s.errorAppleSignIn,

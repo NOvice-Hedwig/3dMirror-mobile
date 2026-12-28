@@ -378,6 +378,9 @@ class SZh extends S {
   String get errorRateLimited => '请求过于频繁，请稍后再试';
 
   @override
+  String get errorCodeAttemptsExceeded => '验证码错误次数过多，请重新获取';
+
+  @override
   String get errorAppleSignIn => 'Apple 登录失败，请重试';
 
   @override

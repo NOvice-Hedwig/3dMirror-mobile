@@ -380,6 +380,10 @@ class SEn extends S {
   String get errorRateLimited => 'Too many requests. Please try again later';
 
   @override
+  String get errorCodeAttemptsExceeded =>
+      'Too many wrong codes. Request a new code';
+
+  @override
   String get errorAppleSignIn => 'Sign in with Apple failed. Please try again';
 
   @override

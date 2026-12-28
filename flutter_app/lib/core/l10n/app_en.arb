@@ -145,6 +145,7 @@
   "errorEmailEmpty": "Enter your email",
   "errorEmailInvalid": "Enter a valid email address",
   "errorRateLimited": "Too many requests. Please try again later",
+  "errorCodeAttemptsExceeded": "Too many wrong codes. Request a new code",
   "errorAppleSignIn": "Sign in with Apple failed. Please try again",
   "errorNetworkStatus": "Network error ({status})",
   "@errorNetworkStatus": {

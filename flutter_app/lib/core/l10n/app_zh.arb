@@ -145,6 +145,7 @@
   "errorEmailEmpty": "请输入邮箱",
   "errorEmailInvalid": "邮箱格式不正确",
   "errorRateLimited": "请求过于频繁，请稍后再试",
+  "errorCodeAttemptsExceeded": "验证码错误次数过多，请重新获取",
   "errorAppleSignIn": "Apple 登录失败，请重试",
   "errorNetworkStatus": "网络错误 ({status})",
   "@errorNetworkStatus": {
