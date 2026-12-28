@@ -119,6 +119,42 @@ def test_an_unknown_photo_analysis_provider_is_refused(value):
         load_settings(dev(PHOTO_ANALYSIS_PROVIDER=value))
 
 
+@pytest.mark.parametrize("value", [None, "", "  ", "local"])
+def test_photos_are_stored_locally_unless_oss_is_chosen(value):
+    extra = {} if value is None else {"STORAGE_BACKEND": value}
+    s = load_settings(dev(**extra))
+    assert (s.storage_backend, s.upload_dir, s.oss_bucket) == ("local", "uploads", None)
+    assert load_settings(dev(UPLOAD_DIR=" /data/photos ")).upload_dir == "/data/photos"
+
+
+def test_oss_storage_settings():
+    s = load_settings(prod(STORAGE_BACKEND="oss", OSS_REGION="cn-hangzhou",
+                           OSS_BUCKET="mirror-photos",
+                           OSS_ENDPOINT="oss-cn-hangzhou-internal.aliyuncs.com",
+                           OSS_RAM_ROLE_NAME="mirror-api"))
+    assert (s.storage_backend, s.oss_region, s.oss_bucket, s.oss_endpoint,
+            s.oss_ram_role_name) == ("oss", "cn-hangzhou", "mirror-photos",
+                                     "oss-cn-hangzhou-internal.aliyuncs.com", "mirror-api")
+    s = load_settings(dev(STORAGE_BACKEND="oss", OSS_REGION="cn-hangzhou", OSS_BUCKET="b",
+                          OSS_ENDPOINT=" ", OSS_RAM_ROLE_NAME=""))
+    assert (s.oss_endpoint, s.oss_ram_role_name) == (None, None)
+
+
+def test_oss_storage_needs_a_region_and_a_bucket():
+    with pytest.raises(ConfigError) as e:
+        load_settings(dev(STORAGE_BACKEND="oss", OSS_BUCKET="  "))
+    assert "OSS_REGION is required with STORAGE_BACKEND=oss" in str(e.value)
+    assert "OSS_BUCKET is required with STORAGE_BACKEND=oss" in str(e.value)
+    # Not needed (and not checked) for local storage.
+    assert load_settings(dev(OSS_REGION="")).storage_backend == "local"
+
+
+@pytest.mark.parametrize("value", ["OSS", "s3", "disk", "none"])
+def test_an_unknown_storage_backend_is_refused(value):
+    with pytest.raises(ConfigError, match="STORAGE_BACKEND must be one of local, oss"):
+        load_settings(dev(STORAGE_BACKEND=value))
+
+
 def test_settings_read_the_process_environment(monkeypatch):
     config.settings.cache_clear()
     try:

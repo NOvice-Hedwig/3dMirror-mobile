@@ -13,6 +13,11 @@ with a missing or unsafe setting refuses to start instead of running with a fall
                 where body photos are sent for analysis: disabled (nowhere; the default,
                 so photos leave the server only when a provider is chosen) | anthropic.
                 Any other value is refused.
+  STORAGE_BACKEND
+                where body photos are stored: local (files under UPLOAD_DIR, default
+                "uploads"; the default) | oss (Aliyun OSS: OSS_REGION and OSS_BUCKET
+                required, OSS_ENDPOINT and OSS_RAM_ROLE_NAME optional). Any other value is
+                refused.
 """
 
 import os
@@ -22,6 +27,7 @@ from typing import Mapping
 
 APP_ENVS = ("development", "production")
 PHOTO_ANALYSIS_PROVIDERS = ("disabled", "anthropic")
+STORAGE_BACKENDS = ("local", "oss")
 JWT_SECRET_MIN_PRODUCTION = 32
 # Values that must never sign production tokens: the old code fallback and the
 # .env.example placeholder.
@@ -44,6 +50,12 @@ class Settings:
     jwt_secret: str
     cors_origins: tuple[str, ...]
     photo_analysis_provider: str
+    storage_backend: str
+    upload_dir: str
+    oss_region: str | None
+    oss_bucket: str | None
+    oss_endpoint: str | None
+    oss_ram_role_name: str | None
 
     @property
     def production(self) -> bool:
@@ -82,10 +94,28 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
         problems.append(f"PHOTO_ANALYSIS_PROVIDER must be one of "
                         f"{', '.join(PHOTO_ANALYSIS_PROVIDERS)} (got {provider!r})")
 
+    def clean(value: str | None) -> str | None:
+        return (value or "").strip() or None
+
+    storage_backend = (environ.get("STORAGE_BACKEND") or "").strip() or "local"
+    if storage_backend not in STORAGE_BACKENDS:
+        problems.append(f"STORAGE_BACKEND must be one of {', '.join(STORAGE_BACKENDS)} "
+                        f"(got {storage_backend!r})")
+    oss_region, oss_bucket = clean(environ.get("OSS_REGION")), clean(environ.get("OSS_BUCKET"))
+    if storage_backend == "oss":
+        problems += [f"{name} is required with STORAGE_BACKEND=oss"
+                     for name, value in (("OSS_REGION", oss_region), ("OSS_BUCKET", oss_bucket))
+                     if value is None]
+
     if problems:
         raise ConfigError("backend configuration: " + "; ".join(problems))
     return Settings(app_env=app_env, dev_mode=dev_mode, jwt_secret=jwt_secret,
-                    cors_origins=cors_origins, photo_analysis_provider=provider)
+                    cors_origins=cors_origins, photo_analysis_provider=provider,
+                    storage_backend=storage_backend,
+                    upload_dir=clean(environ.get("UPLOAD_DIR")) or "uploads",
+                    oss_region=oss_region, oss_bucket=oss_bucket,
+                    oss_endpoint=clean(environ.get("OSS_ENDPOINT")),
+                    oss_ram_role_name=clean(environ.get("OSS_RAM_ROLE_NAME")))
 
 
 @lru_cache(maxsize=1)
