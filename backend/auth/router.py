@@ -212,6 +212,11 @@ async def email_verify(req: EmailVerifyReq):
 
 # ── Apple ─────────────────────────────────────────────────────────────────────
 
+def _log_apple_email_taken(email: str) -> None:
+    log.warning("Apple sign-in: email %s already belongs to another account; "
+                "new Apple account created without an email", _mask_email(email))
+
+
 @router.post("/apple", response_model=AuthOut)
 async def apple_sign_in(req: AppleReq):
     try:
@@ -229,10 +234,23 @@ async def apple_sign_in(req: AppleReq):
     is_new = row is None
     if is_new:
         uid = str(uuid.uuid4())
-        await pool.execute(
-            "INSERT INTO users (id, apple_id, email, display_name, created_at)"
-            " VALUES ($1,$2,$3,$4,NOW())",
-            uid, apple_id, email, name)
+        # An email that already belongs to another account is not stored and not linked:
+        # the Apple account is created without one (decision 2026-12-27).
+        if email is not None and await pool.fetchval(
+                "SELECT 1 FROM users WHERE email = $1", email):
+            _log_apple_email_taken(email)
+            email = None
+        insert = ("INSERT INTO users (id, apple_id, email, display_name, created_at)"
+                  " VALUES ($1,$2,$3,$4,NOW())")
+        try:
+            await pool.execute(insert, uid, apple_id, email, name)
+        except asyncpg.UniqueViolationError as e:
+            # The email was taken between the check and the insert.
+            if email is None or e.constraint_name != "users_email_key":
+                raise
+            _log_apple_email_taken(email)
+            email = None
+            await pool.execute(insert, uid, apple_id, email, name)
     else:
         uid = str(row["id"])
         if name is not None:

@@ -312,3 +312,50 @@ def test_apple_empty_name_leaves_it_empty(apple, name):
 def test_apple_long_name_is_cut_not_refused(apple):
     res = apple(f"apple-{uuid.uuid4().hex}", "A" * 40)
     assert row(res["user_id"])["display_name"] == "A" * 30
+
+
+# ── Apple sign-in email (2026-12-27) ──────────────────────────────────────────
+
+def email_of(uid: str):
+    return db("SELECT email FROM users WHERE id = $1", uuid.UUID(uid))[0]["email"]
+
+
+@pytest.fixture
+def apple_with_email(client, monkeypatch):
+    """Signs in with a fake Apple token whose payload carries `email`."""
+    import auth.router
+
+    async def fake_verify(token: str) -> dict:
+        sub, _, email = token.partition("|")
+        return {"sub": sub, "email": email or None}
+    monkeypatch.setattr(auth.router, "verify_apple_token", fake_verify)
+
+    def _sign_in(sub: str, email: str | None):
+        r = client.post("/auth/apple", json={"identity_token": f"{sub}|{email or ''}"}, headers=TZ)
+        return r
+    return _sign_in
+
+
+def test_apple_email_used_by_another_account_is_not_stored_or_linked(client, apple_with_email, caplog):
+    email = f"taken-{uuid.uuid4().hex[:8]}@example.com"
+    client.post("/auth/email/send", json={"email": email}, headers=TZ)
+    owner = client.post("/auth/email/verify", json={"email": email, "code": "123456"},
+                        headers=TZ).json()
+
+    with caplog.at_level("WARNING", logger="auth"):
+        r = apple_with_email(f"apple-{uuid.uuid4().hex}", email.upper())
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["is_new_user"] is True and res["user_id"] != owner["user_id"]   # not linked
+    assert email_of(res["user_id"]) is None
+    assert email_of(owner["user_id"]) == email
+    assert any("already belongs to another account" in m and "ta***@example.com" in m
+               for m in caplog.messages)
+    assert email not in caplog.text and email.upper() not in caplog.text
+
+
+def test_apple_free_email_is_stored(apple_with_email):
+    email = f"free-{uuid.uuid4().hex[:8]}@example.com"
+    r = apple_with_email(f"apple-{uuid.uuid4().hex}", email)
+    assert r.status_code == 200
+    assert email_of(r.json()["user_id"]) == email
