@@ -106,7 +106,8 @@ Runtime: **Python 3.12** in the [Dockerfile](backend/Dockerfile). Both local ven
 | go_router | ^14.0.0 | 14.8.1 | Routing with auth redirect |
 | http | ^1.2.0 | 1.6.0 | All API calls (no Dio) |
 | http_parser | ^4.0.0 | 4.1.2 | Multipart content types |
-| shared_preferences | ^2.3.0 | 2.5.5 | Token, user id, which account onboarded on this device, locale |
+| shared_preferences | ^2.3.0 | 2.5.5 | Which account onboarded on this device, locale |
+| flutter_secure_storage | ^11.2.0 | 11.2.0 | The session: token and user id (Android Keystore, iOS Keychain), since 2026-12-28 |
 | sign_in_with_apple | ^6.1.0 | 6.1.4 | Apple login |
 | image_picker | ^1.1.0 | 1.2.2 | Body photo capture |
 | flutter_animate | ^4.5.0 | 4.5.2 | Motion |
@@ -259,7 +260,7 @@ git ls-files --eol | grep w/crlf          # should print nothing
 ├── flutter_app/lib/
 │   ├── main.dart                  ProviderScope → MaterialApp.router
 │   ├── core/
-│   │   ├── router/app_router.dart Routes + redirect guard (reads SharedPreferences directly)
+│   │   ├── router/app_router.dart Routes + redirect guard (reads SessionStore and SharedPreferences)
 │   │   ├── theme/                 design_tokens.dart (MirrorColors/Text/Duration/Curve), app_theme.dart
 │   │   ├── l10n/                  ARB files (zh template, en) + generated S class
 │   │   ├── widgets/               RootShell (3-tab bar), MirrorScaffold, BodyViewport, animations
@@ -294,7 +295,7 @@ git ls-files --eol | grep w/crlf          # should print nothing
 - No ORM, no migrations tool (Alembic etc.), no repository layer.
 
 **Flutter: feature-first folders with a thin service layer.**
-`Screen (features/*)` → `XxxApi.instance` (http + SharedPreferences token) → backend.
+`Screen (features/*)` → `XxxApi.instance` (http + the token from `SessionStore`) → backend.
 Riverpod sits beside this rather than mediating it. Home, coach, predict, challenge, logs and the profile (Me header, input) use providers. Result, history, compare, snapshot and onboarding call APIs from `initState` and hold results in `setState`.
 
 **Unity: intended as an embedded view** driven over `MethodChannel('com.3dmirror.unity_bridge')` and `EventChannel('com.3dmirror.unity_events')`. None of the plumbing exists yet (see §8.2).
@@ -309,7 +310,7 @@ Riverpod sits beside this rather than mediating it. Home, coach, predict, challe
 |---|---|
 | Backend | [backend/main.py](backend/main.py): `app`; run with `uvicorn main:app`. `GET /health` |
 | Flutter | [flutter_app/lib/main.dart](flutter_app/lib/main.dart): `main()` → `AppSession` (a provider container and router per sign-in session; §8.2 #27) → `MirrorApp` → `createAppRouter()` |
-| Routing guard | [app_router.dart](flutter_app/lib/core/router/app_router.dart) `routeRedirect()`: `/auth` → `/onboarding` → `/photo-capture` → `/` (home), from the prefs keys `mirror_token`, `mirror_user_id` and `mirror_onboarded_user` (onboarding is per account; §6 "Profile and onboarding") |
+| Routing guard | [app_router.dart](flutter_app/lib/core/router/app_router.dart) `routeRedirect()`: `/auth` → `/onboarding` → `/photo-capture` → `/` (home), from the token and user id in `SessionStore` (secure storage) and the prefs key `mirror_onboarded_user` (onboarding is per account; §6 "Profile and onboarding") |
 | Unity | `BridgeReceiver.cs` (GameObject must be named `BridgeReceiver`) |
 
 ### Screen map
@@ -430,7 +431,7 @@ Contract drift between client and server (fields the server drops silently): `Wo
 
 | Concern | Where | Mechanism |
 |---|---|---|
-| Auth token and user id | SharedPreferences `mirror_token`, `mirror_user_id` (plain, **not** secure storage) | Read directly by every `XxxApi._headers()` and by the router |
+| Auth token and user id | `SessionStore` ([session_store.dart](flutter_app/lib/services/api/session_store.dart)): `flutter_secure_storage` keys `mirror_token`, `mirror_user_id`, always written and cleared together (since 2026-12-28; on iOS Keychain items survive an uninstall, SharedPreferences don't). Sessions older builds saved in SharedPreferences are not read: those users sign in once more. `android:allowBackup="false"` | Read through `AuthApi.getToken()` by every `XxxApi._headers()`, and by the router. `SessionEvents.expire` runs one call at a time so parallel 401s end the session once |
 | Onboarding done | prefs `mirror_onboarded_user`: the user id of the account that finished onboarding on this device, copied from `GET /users/me` `onboarded` | Router redirect (`routeRedirect`); cleared when the session ends |
 | Profile | `profileProvider` (FutureProvider, `GET /users/me`); `profileApiProvider` for saving | Me header, input screen; reset when the session ends. Nothing about the profile is kept on the device |
 | Language | prefs `locale` (`system`\|`zh`\|`en`) → `appLanguageProvider` (Notifier), loaded in `main()` before `runApp` | Drives `MaterialApp.locale`; see §6 "i18n" |
@@ -809,7 +810,8 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Flutter Home + menu (2026-12-27) | `test/fab_button_test.dart`, 26 tests | **26 pass** (§8.2 #32): at test-font scale 0.5 (about the default size on a phone) the circles sit on the original radius-110 fan points, unshifted, with full-size labels; in both languages at font scale 1.0 and 2.0, on a 411 dp and a 360 dp wide screen, with the button 115 dp and 24 dp from the right edge: every circle and label within 8 dp of the edges, no label overlapping another button's circle or label, and labels never smaller than at font scale 1.0; each button opens its sheet. The overlap check failed on the first fix (`f7a6527`): the Diet label over the Workout circle in English at 1.0 and 2.0, 饮食 over 运动 in Chinese at 2.0 |
 | Flutter release config (2026-12-27) | `test/api_config_test.dart` 6, `test/android_manifest_test.dart` 1, `test/no_print_test.dart` 1 | **8 pass**: only `api_config.dart` reads `API_BASE_URL`; the release rule (https with a host; unset, http, other schemes, no host and garbage refused); no check outside release builds; `INTERNET` in the main manifest; no `print`/`debugPrint` in `lib/`. The Gradle check was verified with real release builds (commit `1b2b0a8`) |
 | Flutter bundled fonts (2026-12-27) | `test/bundled_fonts_test.dart`, 6 tests | **6 pass**: every `MirrorFonts` family declared once with its file at the expected length, each text style's weight equal to its file's weight, `kBarlow` refusing unbundled weights, the four OFL licences present and registered, nothing importing `google_fonts`. On the emulator, the main build (`google_fonts`) and the bundled build were pixel-identical below the status bar on Home, Me, Challenge, Coach and the login screen, in English and Chinese at font scale 1.0 and 2.0 (20 pairs) |
-| **Flutter total** | `flutter test` | **311 pass, 0 fail** (2026-12-27) |
+| Flutter session storage (2026-12-28) | `test/session_store_test.dart`, 4 tests, plus `android_manifest_test.dart` (`allowBackup="false"`) | **5 pass**: signing in writes nothing to SharedPreferences; sign-out clears the token, user id and onboarded marker; a session an older build left in SharedPreferences opens on login; a secure-storage session opens past it. Tests seed sessions with `test/support/fake_session.dart` (`seedSession`), which mocks both stores |
+| **Flutter total** | `flutter test` | **316 pass, 0 fail** (2026-12-28) |
 | iOS/macOS | `RunnerTests.swift` | Xcode template stubs |
 
 **Run backend unit tests:**
@@ -1001,7 +1003,7 @@ All verified by the integration tests in §7.
 - OTPs:
   - Sending is rate-limited and, since 2026-12-27, each code allows 5 wrong tries and codes come from `secrets` (§6).
   - The OTP store, attempt counts and rate-limit counters are in memory: not shared across instances and lost on restart.
-- JWT: 90-day expiry, no refresh or revocation, stored in plain SharedPreferences. Since 2026-12-27 a deleted account's token is refused (401).
+- JWT: 90-day expiry, no refresh or revocation. Since 2026-12-27 a deleted account's token is refused (401). Since 2026-12-28 it is kept in secure storage (Keystore/Keychain) and Android backup is off.
 - CORS: since 2026-12-27 only the origins in `CORS_ORIGINS` (none by default); `*` is refused in production.
 - Body photos (sensitive biometric data) sit unencrypted on local disk, with no delete endpoint and no retention policy. `uploads/` is gitignored; keep real images out of the repo.
 
