@@ -98,9 +98,7 @@ docker-compose up --build
 - CocoaPods（`sudo gem install cocoapods`）
 
 #### 字体文件
-从 Google Fonts 下载以下字体放入 `flutter_app/assets/fonts/`：
-- [DM Serif Display](https://fonts.google.com/specimen/DM+Serif+Display) → Regular + Italic
-- [Outfit](https://fonts.google.com/specimen/Outfit) → Light (300) + Regular (400) + Medium (500)
+字体已随 App 打包在 `flutter_app/assets/fonts/`（Outfit、Cormorant Garamond、Playfair Display、Barlow，均为 SIL OFL 1.1），无需另外下载。来源和校验值见 `flutter_app/assets/fonts/SOURCES.md`。
 
 #### 安装和运行
 
@@ -189,7 +187,7 @@ GET  /sessions/{id}        单条会话详情
 | 层 | 技术 |
 |----|------|
 | App | Flutter 3.22 + Riverpod + GoRouter |
-| 字体 | DM Serif Display + Outfit |
+| 字体 | Cormorant Garamond + Outfit（Home 页另用 Playfair Display + Barlow），打包在 App 内 |
 | 3D | Unity（Method Channel 嵌入） |
 | 后端 | FastAPI + asyncpg |
 | 数据库 | Postgres 16 |

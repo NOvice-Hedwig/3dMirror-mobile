@@ -110,7 +110,6 @@ Runtime: **Python 3.12** in the [Dockerfile](backend/Dockerfile). Both local ven
 | sign_in_with_apple | ^6.1.0 | 6.1.4 | Apple login |
 | image_picker | ^1.1.0 | 1.2.2 | Body photo capture |
 | flutter_animate | ^4.5.0 | 4.5.2 | Motion |
-| google_fonts | ^6.2.1 | 6.3.3 | Cormorant Garamond + Outfit (fetched at runtime) |
 | intl / flutter_localizations | ^0.20.2 / SDK | 0.20.2 | i18n (generated `S` class) |
 | path_provider | ^2.1.0 | 2.1.5 | |
 | flutter_timezone | ^5.1.1 | 5.1.1 | Device IANA timezone for the `X-Timezone` header (native plugin; needs a full rebuild, not hot reload) |
@@ -207,7 +206,7 @@ flutter run                                                       # Android emul
 
 - `API_BASE_URL` is read once, as `kApiBaseUrl` in [lib/core/config/api_config.dart](flutter_app/lib/core/config/api_config.dart) (since 2026-12-27; it used to be read in each of the nine `services/api/*_api.dart` files). Without it, debug and profile builds use the Android-emulator host.
 - **Release builds need an https `API_BASE_URL` (since 2026-12-27):** `flutter build apk --release --dart-define=API_BASE_URL=https://api.example.com`. Without it, or with `http://`, the Android build stops in `preReleaseBuild` with "Release builds need --dart-define=API_BASE_URL=https://<host>" ([build.gradle.kts](flutter_app/android/app/build.gradle.kts)), and a release app built some other way (e.g. iOS) refuses to start (`checkReleaseApiConfig()`, first in `main()`). The main Android manifest now has the `INTERNET` permission, which release builds were missing.
-- Fonts come from `google_fonts` at runtime, so you **don't** need the `assets/fonts/` steps in the README. A device needs network on first launch.
+- **Fonts are bundled (since 2026-12-27)** in [assets/fonts/](flutter_app/assets/fonts/): Outfit, Cormorant Garamond, Playfair Display and Barlow, the exact files `google_fonts` used to download at first launch (it needed network and a Google service; it was removed). [SOURCES.md](flutter_app/assets/fonts/SOURCES.md) lists each file's source and sha256. Each file is its own family (`MirrorFonts` in [bundled_fonts.dart](flutter_app/lib/core/theme/bundled_fonts.dart)), as `google_fonts` registered them, so a `copyWith` to another weight or to italic keeps the same file and the engine makes it bolder (from w600) or slanted. To use a weight or italic that looks different, add its file and a family first. The OFL licences are registered with `LicenseRegistry`; no screen shows the licence page yet.
 - Apple Sign-In: add the capability in Xcode (`ios/Runner.xcworkspace`) and match `APPLE_BUNDLE_ID`. The Android `applicationId` is still the template `com.example.mirror_3d` ([build.gradle.kts](flutter_app/android/app/build.gradle.kts) TODOs).
 - **Logging in locally (`DEV_MODE=true`):**
   - Log in with a **validly formatted mobile number** such as `+86 138 0013 8000` and code `123456`. Other countries work too, e.g. `+44 7400 123456`, as does any well-formed email.
@@ -809,7 +808,8 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Flutter chips (2026-12-27) | `test/mirror_chip_test.dart`, 2 tests | **2 pass**: tapping the gap after a chip's text selects that chip (failed before the fix, §8.2 #29), and tapping the next chip still selects the next one |
 | Flutter Home + menu (2026-12-27) | `test/fab_button_test.dart`, 26 tests | **26 pass** (§8.2 #32): at test-font scale 0.5 (about the default size on a phone) the circles sit on the original radius-110 fan points, unshifted, with full-size labels; in both languages at font scale 1.0 and 2.0, on a 411 dp and a 360 dp wide screen, with the button 115 dp and 24 dp from the right edge: every circle and label within 8 dp of the edges, no label overlapping another button's circle or label, and labels never smaller than at font scale 1.0; each button opens its sheet. The overlap check failed on the first fix (`f7a6527`): the Diet label over the Workout circle in English at 1.0 and 2.0, 饮食 over 运动 in Chinese at 2.0 |
 | Flutter release config (2026-12-27) | `test/api_config_test.dart` 6, `test/android_manifest_test.dart` 1, `test/no_print_test.dart` 1 | **8 pass**: only `api_config.dart` reads `API_BASE_URL`; the release rule (https with a host; unset, http, other schemes, no host and garbage refused); no check outside release builds; `INTERNET` in the main manifest; no `print`/`debugPrint` in `lib/`. The Gradle check was verified with real release builds (commit `1b2b0a8`) |
-| **Flutter total** | `flutter test` | **305 pass, 0 fail** (2026-12-27) |
+| Flutter bundled fonts (2026-12-27) | `test/bundled_fonts_test.dart`, 6 tests | **6 pass**: every `MirrorFonts` family declared once with its file at the expected length, each text style's weight equal to its file's weight, `kBarlow` refusing unbundled weights, the four OFL licences present and registered, nothing importing `google_fonts`. On the emulator, the main build (`google_fonts`) and the bundled build were pixel-identical below the status bar on Home, Me, Challenge, Coach and the login screen, in English and Chinese at font scale 1.0 and 2.0 (20 pairs) |
+| **Flutter total** | `flutter test` | **311 pass, 0 fail** (2026-12-27) |
 | iOS/macOS | `RunnerTests.swift` | Xcode template stubs |
 
 **Run backend unit tests:**
