@@ -2,7 +2,8 @@
 Photo analysis routes against real Postgres: results are stored in body_analyses and returned.
 
 Runs the app in-process (FastAPI TestClient) with a fake Anthropic client (no network, no cost)
-and uploads redirected to a temporary directory. Skipped unless INTEGRATION_DATABASE_URL points
+and uploads redirected to a temporary directory. Each test that analyzes chooses
+PHOTO_ANALYSIS_PROVIDER itself, whatever backend/.env says. Skipped unless INTEGRATION_DATABASE_URL points
 at the disposable 3dmirror_test database:
   INTEGRATION_DATABASE_URL=postgresql://mirror:mirror@localhost:5432/3dmirror_test \
   pytest tests/integration/test_photo_analysis_api.py -v
@@ -13,6 +14,7 @@ import os
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 import anthropic
@@ -98,10 +100,23 @@ def fresh_limits(monkeypatch):
 
 
 @pytest.fixture
-def fake_claude(monkeypatch):
-    from services import llm_service
+def provider(monkeypatch):
+    """provider("anthropic") sets PHOTO_ANALYSIS_PROVIDER for this test only."""
+    import config
+
+    def choose(name: str):
+        monkeypatch.setenv("PHOTO_ANALYSIS_PROVIDER", name)
+        config.settings.cache_clear()
+    yield choose
+    config.settings.cache_clear()     # monkeypatch then restores the environment
+
+
+@pytest.fixture
+def fake_claude(monkeypatch, provider):
+    from services.analysis import anthropic as anthropic_analyzer
+    provider("anthropic")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-    monkeypatch.setattr(llm_service.anthropic, "AsyncAnthropic", FakeClient)
+    monkeypatch.setattr(anthropic_analyzer.anthropic, "AsyncAnthropic", FakeClient)
     FakeClient.calls = []
     FakeClient.result = reply(GOOD_REPLY)
     return FakeClient
@@ -168,7 +183,8 @@ def test_llm_analysis_column_is_no_longer_written(client, user, fake_claude):
     assert [r["llm_analysis"] for r in rows] == [None]
 
 
-def test_no_api_key_is_stored_as_unavailable(client, user, monkeypatch):
+def test_no_api_key_is_stored_as_unavailable(client, user, monkeypatch, provider):
+    provider("anthropic")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     headers, _ = user
     ids = upload(client, headers, front=(JPEG, "image/jpeg"))
@@ -177,6 +193,34 @@ def test_no_api_key_is_stored_as_unavailable(client, user, monkeypatch):
     body = r.json()
     assert (body["status"], body["model"], body["shoulder_width_norm"]) == ("unavailable", None, None)
     assert "ANTHROPIC_API_KEY" in body["detail"]
+
+
+def test_disabled_keeps_the_photos_sends_nothing_and_stores_a_disabled_row(
+        client, user, fake_claude, provider):
+    provider("disabled")              # a key and a fake client are set; neither may be used
+    headers, uid = user
+    ids = upload(client, headers, front=(JPEG, "image/jpeg"), side=(JPEG, "image/jpeg"))
+
+    r = analyze(client, headers, ids)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["status"], body["model"], body["detail"]) == \
+        ("disabled", None, "photo analysis is turned off on this server")
+    assert all(body[k] is None for k in ("shoulder_width_norm", "waist_norm", "hip_norm",
+                                         "limb_proportion_norm"))
+    assert sorted(body["photo_ids"]) == sorted(ids)
+    assert fake_claude.calls == []
+
+    photos = db("SELECT file_path FROM body_photos WHERE id = ANY($1::uuid[])", ids)
+    assert len(photos) == 2 and all(Path(p["file_path"]).is_file() for p in photos)
+    row = db("SELECT user_id, status, model, shoulder_width_norm FROM body_analyses WHERE id=$1",
+             uuid.UUID(body["id"]))[0]
+    assert (str(row["user_id"]), row["status"], row["model"], row["shoulder_width_norm"]) == \
+        (uid, "disabled", None, None)
+
+    latest = client.get("/photos/analysis/latest?status=disabled", headers=headers)
+    assert latest.status_code == 200 and latest.json()["id"] == body["id"]
+    assert client.get("/photos/analysis/latest?status=ok", headers=headers).status_code == 404
 
 
 def test_api_error_is_stored_as_failed_not_500(client, user, fake_claude):

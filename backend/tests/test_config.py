@@ -97,6 +97,28 @@ def test_every_problem_is_reported_at_once():
         assert part in msg
 
 
+@pytest.mark.parametrize("value", [None, "", "  "])
+def test_photo_analysis_is_disabled_unless_a_provider_is_chosen(value):
+    extra = {} if value is None else {"PHOTO_ANALYSIS_PROVIDER": value}
+    assert load_settings(dev(**extra)).photo_analysis_provider == "disabled"
+    assert load_settings(prod(**extra)).photo_analysis_provider == "disabled"
+
+
+@pytest.mark.parametrize("value", ["disabled", "anthropic", " anthropic "])
+def test_photo_analysis_providers(value):
+    assert load_settings(dev(PHOTO_ANALYSIS_PROVIDER=value)).photo_analysis_provider == \
+        value.strip()
+    assert load_settings(prod(PHOTO_ANALYSIS_PROVIDER=value)).photo_analysis_provider == \
+        value.strip()
+
+
+@pytest.mark.parametrize("value", ["Anthropic", "openai", "none", "off", "false"])
+def test_an_unknown_photo_analysis_provider_is_refused(value):
+    with pytest.raises(ConfigError, match="PHOTO_ANALYSIS_PROVIDER must be one of "
+                                          "disabled, anthropic"):
+        load_settings(dev(PHOTO_ANALYSIS_PROVIDER=value))
+
+
 def test_settings_read_the_process_environment(monkeypatch):
     config.settings.cache_clear()
     try:

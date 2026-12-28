@@ -1,4 +1,4 @@
-"""Unit tests for services/llm_service.py (no DB, no network: the Anthropic client is faked)."""
+"""Unit tests for services/analysis/ (no DB, no network: the Anthropic client is faked)."""
 
 import asyncio
 import os
@@ -11,8 +11,10 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from services import llm_service                         # noqa: E402
-from services.llm_service import parse_values, sniff_media_type  # noqa: E402
+import config                                                    # noqa: E402
+from services import analysis                                    # noqa: E402
+from services.analysis import anthropic as anthropic_analyzer    # noqa: E402
+from services.analysis.anthropic import parse_values, sniff_media_type  # noqa: E402
 
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
 PNG  = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
@@ -87,7 +89,7 @@ def reply(text: str, stop_reason: str = "end_turn"):
 @pytest.fixture
 def fake(monkeypatch, tmp_path):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-    monkeypatch.setattr(llm_service.anthropic, "AsyncAnthropic", FakeClient)
+    monkeypatch.setattr(anthropic_analyzer.anthropic, "AsyncAnthropic", FakeClient)
     FakeClient.calls = []
     FakeClient.result = reply(GOOD_REPLY)
 
@@ -98,8 +100,30 @@ def fake(monkeypatch, tmp_path):
     return write
 
 
-def run(paths):
-    return asyncio.run(llm_service.analyze_body_photos(paths))
+def run(paths, provider="anthropic"):
+    return asyncio.run(analysis.get_analyzer(provider).analyze(paths))
+
+
+# ── Provider choice ──────────────────────────────────────────────────────────
+
+def test_every_configurable_provider_has_an_analyzer():
+    for provider in config.PHOTO_ANALYSIS_PROVIDERS:
+        assert analysis.get_analyzer(provider) is not None
+
+
+def test_an_unknown_provider_has_no_analyzer():
+    with pytest.raises(ValueError, match="unknown photo analysis provider 'openai'"):
+        analysis.get_analyzer("openai")
+
+
+def test_disabled_sends_nothing_and_opens_no_file(fake, tmp_path):
+    # A key is set and the client is faked: disabled must still not call it, and must not
+    # even read the photos (the missing path would otherwise be noted as unreadable).
+    out = run([fake("front.jpg", JPEG), str(tmp_path / "gone.jpg")], provider="disabled")
+    assert (out.status, out.model) == ("disabled", None)
+    assert out.values == dict.fromkeys(analysis.VALUE_KEYS)
+    assert out.detail == "photo analysis is turned off on this server"
+    assert FakeClient.calls == []
 
 
 def test_ok_sends_detected_media_types_not_extensions(fake):

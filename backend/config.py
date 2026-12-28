@@ -9,6 +9,10 @@ with a missing or unsafe setting refuses to start instead of running with a fall
   DEV_MODE      fixed code 123456 and no SMS/email (auth/service.py); refused in production.
   CORS_ORIGINS  comma-separated browser origins allowed to call the API. Empty or unset:
                 no CORS at all (the app is not a browser). "*" is refused in production.
+  PHOTO_ANALYSIS_PROVIDER
+                where body photos are sent for analysis: disabled (nowhere; the default,
+                so photos leave the server only when a provider is chosen) | anthropic.
+                Any other value is refused.
 """
 
 import os
@@ -17,6 +21,7 @@ from functools import lru_cache
 from typing import Mapping
 
 APP_ENVS = ("development", "production")
+PHOTO_ANALYSIS_PROVIDERS = ("disabled", "anthropic")
 JWT_SECRET_MIN_PRODUCTION = 32
 # Values that must never sign production tokens: the old code fallback and the
 # .env.example placeholder.
@@ -38,6 +43,7 @@ class Settings:
     dev_mode: bool
     jwt_secret: str
     cors_origins: tuple[str, ...]
+    photo_analysis_provider: str
 
     @property
     def production(self) -> bool:
@@ -71,10 +77,15 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
     if production and "*" in cors_origins:
         problems.append("CORS_ORIGINS must list origins in production, not *")
 
+    provider = (environ.get("PHOTO_ANALYSIS_PROVIDER") or "").strip() or "disabled"
+    if provider not in PHOTO_ANALYSIS_PROVIDERS:
+        problems.append(f"PHOTO_ANALYSIS_PROVIDER must be one of "
+                        f"{', '.join(PHOTO_ANALYSIS_PROVIDERS)} (got {provider!r})")
+
     if problems:
         raise ConfigError("backend configuration: " + "; ".join(problems))
     return Settings(app_env=app_env, dev_mode=dev_mode, jwt_secret=jwt_secret,
-                    cors_origins=cors_origins)
+                    cors_origins=cors_origins, photo_analysis_provider=provider)
 
 
 @lru_cache(maxsize=1)

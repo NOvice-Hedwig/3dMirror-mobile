@@ -53,7 +53,7 @@ def _analysis_dict(row) -> dict:
 async def create_analysis_record(
     pool, *, user_id: str, photo_ids: list[str], outcome
 ) -> dict:
-    """Store one analysis run (an llm_service.AnalysisOutcome) and return it as a dict."""
+    """Store one analysis run (a services.analysis.AnalysisOutcome) and return it as a dict."""
     row = await pool.fetchrow(
         f"""INSERT INTO body_analyses
               (id, user_id, created_at, status, model, photo_ids,

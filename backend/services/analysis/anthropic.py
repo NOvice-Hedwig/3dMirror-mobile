@@ -1,5 +1,6 @@
 """
-Vision LLM integration: sends body photos to Claude and parses body proportion estimates.
+PHOTO_ANALYSIS_PROVIDER=anthropic: sends body photos to Claude and parses body proportion
+estimates.
 
 Never raises for expected failures: every call returns an AnalysisOutcome whose status is
 'ok', 'unavailable' (no ANTHROPIC_API_KEY) or 'failed' (API/network error, refusal,
@@ -11,17 +12,16 @@ import json
 import logging
 import os
 import re
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import anthropic
+
+from .base import VALUE_KEYS, AnalysisOutcome
 
 log = logging.getLogger("photo_analysis")
 
 _MODEL = os.getenv("VISION_MODEL", "claude-haiku-4-5-20251001")
 _TIMEOUT_S = 60.0
-
-VALUE_KEYS = ("shoulder_width_norm", "waist_norm", "hip_norm", "limb_proportion_norm")
 
 _SYSTEM_PROMPT = """\
 You are a body composition analysis assistant. Given one or more full-body photos
@@ -36,14 +36,6 @@ parameters as floating-point values in the range [0.0, 1.0]:
 Output ONLY valid JSON, no explanation:
 {"shoulder_width_norm": float, "waist_norm": float, "hip_norm": float, "limb_proportion_norm": float}
 """
-
-
-@dataclass(frozen=True)
-class AnalysisOutcome:
-    status: str                                   # 'ok' | 'unavailable' | 'failed'
-    model: str | None = None
-    values: dict[str, float | None] = field(default_factory=lambda: dict.fromkeys(VALUE_KEYS))
-    detail: str | None = None
 
 
 # ── Images ────────────────────────────────────────────────────────────────────
@@ -155,3 +147,8 @@ async def analyze_body_photos(file_paths: list[str]) -> AnalysisOutcome:
     if all(v is None for v in values.values()):
         return AnalysisOutcome(status="failed", model=_MODEL, detail="reply had no usable values")
     return AnalysisOutcome(status="ok", model=_MODEL, values=values, detail=skipped_note)
+
+
+class AnthropicAnalyzer:
+    async def analyze(self, file_paths: list[str]) -> AnalysisOutcome:
+        return await analyze_body_photos(file_paths)

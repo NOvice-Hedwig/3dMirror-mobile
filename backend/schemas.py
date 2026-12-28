@@ -62,7 +62,7 @@ class PhotoOut(BaseModel):
 class BodyAnalysisOut(BaseModel):
     """One body_analyses row (see ONBOARDING.md, "Photo analysis data contract")."""
     id:                   str
-    status:               Literal["ok", "unavailable", "failed"]
+    status:               Literal["ok", "unavailable", "failed", "disabled"]
     created_at:           datetime                 # timezone-aware UTC
     model:                Optional[str]   = None
     photo_ids:            list[str]
