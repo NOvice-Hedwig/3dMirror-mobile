@@ -4,6 +4,8 @@ Run: pytest tests/ -v
 Requires: pip install pytest httpx
 """
 
+import asyncio
+
 import pytest
 from httpx import AsyncClient, ASGITransport
 from unittest.mock import patch, AsyncMock
@@ -23,6 +25,7 @@ def mock_db(monkeypatch):
         async def fetchrow(self, *a): return None   # simulate new user
         async def execute(self, *a):  return None
         async def fetch(self, *a):    return []
+        async def fetchval(self, *a): return 1
 
     from database import Database
     monkeypatch.setattr(Database, '_pool', FakePool())
@@ -30,12 +33,46 @@ def mock_db(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_health():
+async def test_health(mock_db):
     from main import app
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         r = await c.get("/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
+
+
+class _BrokenPool:
+    def __init__(self, fail): self.fail = fail
+    async def fetchval(self, *a): await self.fail()
+
+
+async def _refused():
+    raise OSError("connection refused")
+
+
+async def _hangs():
+    await asyncio.sleep(60)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("pool", [
+    "not connected",
+    _BrokenPool(_refused),
+    _BrokenPool(_hangs),
+])
+async def test_health_is_503_without_the_database(monkeypatch, caplog, pool):
+    import main
+    from database import Database
+    if pool == "not connected":
+        monkeypatch.setattr(Database, "_pool", None)
+    else:
+        monkeypatch.setattr(Database, "pool", lambda: pool)
+    monkeypatch.setattr(main, "HEALTH_DB_TIMEOUT_S", 0.05)
+    with caplog.at_level("WARNING", logger="mirror.health"):
+        async with AsyncClient(transport=ASGITransport(app=main.app), base_url="http://test") as c:
+            r = await c.get("/health")
+    assert (r.status_code, r.json()) == (503, {"status": "unavailable"})
+    assert len(caplog.messages) == 1 and "database unavailable" in caplog.messages[0]
 
 
 # The router imports send_*_otp by name, so patch them in auth.router, where they are called.

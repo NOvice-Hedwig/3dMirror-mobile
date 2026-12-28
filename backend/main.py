@@ -6,8 +6,11 @@ Run locally: uvicorn main:app --reload --port 8000
 from dotenv import load_dotenv
 load_dotenv()
 
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 import api_errors
@@ -17,6 +20,8 @@ from database import Database
 from routers import sessions, users, photos
 from auth.router import router as auth_router
 from routers import logs, predict, coach, challenge, supplements
+
+log = logging.getLogger("mirror.health")
 
 # Refuses to start (ConfigError) when a setting is missing or unsafe: see config.py.
 SETTINGS = config.settings()
@@ -65,6 +70,16 @@ app.include_router(coach.router,      prefix="/coach",      tags=["coach"])
 app.include_router(challenge.router,  prefix="/challenge",  tags=["challenge"])
 app.include_router(supplements.router, prefix="/supplements", tags=["supplements"])
 
+HEALTH_DB_TIMEOUT_S = 2
+
+
 @app.get("/health")
 async def health():
+    """200 only when the database answers; otherwise 503, so a load balancer or container
+    check takes this instance out of service. The reason is logged, not returned."""
+    try:
+        await asyncio.wait_for(Database.pool().fetchval("SELECT 1"), HEALTH_DB_TIMEOUT_S)
+    except Exception as e:
+        log.warning("health check: database unavailable (%s)", type(e).__name__)
+        return JSONResponse(status_code=503, content={"status": "unavailable"})
     return {"status": "ok", "version": "0.1.0"}
