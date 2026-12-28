@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mirror_3d/core/l10n/app_localizations.dart';
@@ -72,7 +71,6 @@ Future<void> pumpMe(WidgetTester tester, FakeProfileBackend backend, String lang
 }
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   setUp(() => SharedPreferences.setMockInitialValues({'mirror_token': 't', 'mirror_user_id': 'u1'}));
 
   group('maskAccountId', () {

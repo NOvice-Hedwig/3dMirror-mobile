@@ -3,14 +3,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:mirror_3d/main.dart';
 import 'package:mirror_3d/providers/locale_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   // Tests have no network; fall back to the default font instead of fetching.
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   Future<void> pumpApp(WidgetTester tester, AppLanguage language) async {
     await tester.pumpWidget(AppSession(initialLanguage: language));

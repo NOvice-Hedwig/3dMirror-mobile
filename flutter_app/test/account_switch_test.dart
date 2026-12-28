@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mirror_3d/core/router/app_router.dart';
@@ -77,7 +76,6 @@ ProviderContainer _containerOf(WidgetTester tester, Type screen) =>
     ProviderScope.containerOf(tester.element(find.byType(screen)));
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   setUp(() {
     // flutter_timezone's platform side (ApiHttp's X-Timezone header), faked.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(

@@ -1,5 +1,10 @@
+// The MirrorText styles stay `static final` (non-const), as they were when they came from
+// google_fonts: making them const would turn every widget using them into a "could be
+// const" lint notice across the app, including the avatar-owned screens.
+// ignore_for_file: prefer_const_declarations
+
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'bundled_fonts.dart';
 
 class MirrorColors {
   MirrorColors._();
@@ -23,82 +28,97 @@ class MirrorText {
   // ── Display (Cormorant Garamond serif) ────────────────────────────────────────
 
   /// 76px — hero number (weight main display)
-  static final TextStyle displayHero = GoogleFonts.cormorantGaramond(
+  static final TextStyle displayHero = const TextStyle(
+    fontFamily: MirrorFonts.cormorantRegular,
     fontSize: 76, fontWeight: FontWeight.w400,
     color: MirrorColors.text1, height: 0.9, letterSpacing: -2.0,
   );
 
   /// 52px — secondary hero numbers (body fat, lean mass)
-  static final TextStyle displayXl = GoogleFonts.cormorantGaramond(
+  static final TextStyle displayXl = const TextStyle(
+    fontFamily: MirrorFonts.cormorantRegular,
     fontSize: 52, fontWeight: FontWeight.w400,
     color: MirrorColors.text1, height: 0.95, letterSpacing: -1.2,
   );
 
-  static final TextStyle display = GoogleFonts.cormorantGaramond(
+  static final TextStyle display = const TextStyle(
+    fontFamily: MirrorFonts.cormorantRegular,
     fontSize: 36, fontWeight: FontWeight.w400,
     color: MirrorColors.text1, height: 1.0, letterSpacing: -0.5,
   );
 
-  static final TextStyle displayMd = GoogleFonts.cormorantGaramond(
+  static final TextStyle displayMd = const TextStyle(
+    fontFamily: MirrorFonts.cormorantRegular,
     fontSize: 26, fontWeight: FontWeight.w400,
     color: MirrorColors.text1, height: 1.0, letterSpacing: -0.6,
   );
 
-  static final TextStyle title = GoogleFonts.cormorantGaramond(
+  static final TextStyle title = const TextStyle(
+    fontFamily: MirrorFonts.cormorantRegular,
     fontSize: 34, fontWeight: FontWeight.w400,
     color: MirrorColors.text1, height: 1.05, letterSpacing: -0.3,
   );
 
-  static final TextStyle titleSm = GoogleFonts.cormorantGaramond(
+  static final TextStyle titleSm = const TextStyle(
+    fontFamily: MirrorFonts.cormorantRegular,
     fontSize: 28, fontWeight: FontWeight.w400,
     color: MirrorColors.text1, height: 1.05,
   );
 
   // ── Body / UI (Outfit sans-serif) ─────────────────────────────────────────────
 
-  static final TextStyle body = GoogleFonts.outfit(
+  static final TextStyle body = const TextStyle(
+    fontFamily: MirrorFonts.outfitLight,
     fontSize: 14, fontWeight: FontWeight.w300,
     color: MirrorColors.text2, height: 1.5,
   );
 
-  static final TextStyle bodyS = GoogleFonts.outfit(
+  static final TextStyle bodyS = const TextStyle(
+    fontFamily: MirrorFonts.outfitLight,
     fontSize: 12, fontWeight: FontWeight.w300,
     color: MirrorColors.text2, height: 1.5,
   );
 
-  static final TextStyle label = GoogleFonts.outfit(
+  static final TextStyle label = const TextStyle(
+    fontFamily: MirrorFonts.outfitRegular,
     fontSize: 9, fontWeight: FontWeight.w400,
     color: MirrorColors.text3, letterSpacing: 1.8, height: 1.0,
   );
 
   /// Editorial overline — large letter-spacing uppercase, magazine section titles
-  static final TextStyle overline = GoogleFonts.outfit(
+  static final TextStyle overline = const TextStyle(
+    fontFamily: MirrorFonts.outfitLight,
     fontSize: 10, fontWeight: FontWeight.w300,
     color: MirrorColors.text3, letterSpacing: 3.5, height: 1.0,
   );
 
-  static final TextStyle labelMd = GoogleFonts.outfit(
+  static final TextStyle labelMd = const TextStyle(
+    fontFamily: MirrorFonts.outfitRegular,
     fontSize: 11, fontWeight: FontWeight.w400,
     color: MirrorColors.text3, letterSpacing: 2.2, height: 1.0,
   );
 
-  static final TextStyle unit = GoogleFonts.outfit(
+  static final TextStyle unit = const TextStyle(
+    fontFamily: MirrorFonts.outfitLight,
     fontSize: 11, fontWeight: FontWeight.w300,
     color: MirrorColors.text3,
   );
 
   /// displayHero companion unit (18px — avoid looking weightless next to 76px)
-  static final TextStyle unitLg = GoogleFonts.outfit(
+  static final TextStyle unitLg = const TextStyle(
+    fontFamily: MirrorFonts.outfitLight,
     fontSize: 18, fontWeight: FontWeight.w300,
     color: MirrorColors.text3, letterSpacing: 0.5,
   );
 
-  static final TextStyle button = GoogleFonts.outfit(
+  static final TextStyle button = const TextStyle(
+    fontFamily: MirrorFonts.outfitRegular,
     fontSize: 14, fontWeight: FontWeight.w400,
     color: MirrorColors.bg, letterSpacing: 0.6,
   );
 
-  static final TextStyle caption = GoogleFonts.outfit(
+  static final TextStyle caption = const TextStyle(
+    fontFamily: MirrorFonts.outfitLight,
     fontSize: 10, fontWeight: FontWeight.w300,
     color: MirrorColors.text3, letterSpacing: 0.3,
   );

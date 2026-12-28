@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../../core/theme/bundled_fonts.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../home_design.dart';
 import 'log_sheets/workout_log_sheet.dart';
@@ -145,9 +145,10 @@ class _HomeFABButtonState extends State<HomeFABButton>
           child: Center(
             child: Transform.rotate(
               angle: _ctrl.value * (math.pi / 4), // 0° → 45°
-              child: Text(
+              child: const Text(
                 '+',
-                style: GoogleFonts.playfairDisplay(
+                style: TextStyle(
+                  fontFamily: MirrorFonts.playfairRegular,
                   fontSize: 26,
                   fontWeight: FontWeight.w300,
                   color: kHomeBg,
