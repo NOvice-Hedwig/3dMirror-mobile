@@ -15,7 +15,7 @@ from auth.identity import (
     IdentityError, Phone, legacy_phone_digits, normalize_email, normalize_phone,
 )
 from auth.service import (
-    TooManyAttempts, send_sms_otp, send_email_otp, verify_apple_token,
+    ProviderError, TooManyAttempts, send_sms_otp, send_email_otp, verify_apple_token,
     verify_code, create_jwt, decode_jwt,
 )
 
@@ -103,6 +103,17 @@ def _mask(e164: str) -> str:
     return e164[:4] + "*" * max(0, len(e164) - 6) + e164[-2:]
 
 
+def _mask_email(email: str) -> str:
+    local, _, domain = email.partition("@")
+    return f"{local[:2]}***@{domain}"
+
+
+def _failure(e: Exception) -> str:
+    """What to log about a failed provider call: a ProviderError's own message (no
+    personal data by construction), otherwise only the exception type."""
+    return str(e) if isinstance(e, ProviderError) else type(e).__name__
+
+
 async def _find_phone_user(pool, phone: Phone) -> Optional[str]:
     """User id for this number, matching E.164 rows and rows stored by older builds.
 
@@ -147,7 +158,8 @@ async def phone_send(req: PhoneSendReq, request: Request):
     try:
         await send_sms_otp(phone)
     except Exception as e:
-        raise ApiError(500, "sms_send_failed", f"SMS failed: {e}")
+        log.error("SMS to %s failed: %s", _mask(phone.e164), _failure(e))
+        raise ApiError(500, "sms_send_failed", "SMS could not be sent")
     return {"message": "OTP sent"}
 
 
@@ -175,7 +187,8 @@ async def email_send(req: EmailSendReq, request: Request):
     try:
         await send_email_otp(email)
     except Exception as e:
-        raise ApiError(500, "email_send_failed", f"Email failed: {e}")
+        log.error("email to %s failed: %s", _mask_email(email), _failure(e))
+        raise ApiError(500, "email_send_failed", "Email could not be sent")
     return {"message": "OTP sent"}
 
 
@@ -204,7 +217,8 @@ async def apple_sign_in(req: AppleReq):
     try:
         payload = await verify_apple_token(req.identity_token)
     except Exception as e:
-        raise ApiError(400, "apple_token_invalid", f"Apple token invalid: {e}")
+        log.warning("Apple sign-in token rejected: %s", type(e).__name__)
+        raise ApiError(400, "apple_token_invalid", "Apple sign-in failed")
     apple_id = payload["sub"]
     email    = (payload.get("email") or "").strip().lower() or None
     # Apple sends the name only on the first authorization: use it whenever the account

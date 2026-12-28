@@ -44,6 +44,12 @@ OTP_MAX_ATTEMPTS = 5   # wrong tries per code; the last one voids it
 _otps: dict[str, list] = {}
 
 
+class ProviderError(Exception):
+    """An SMS or email provider refused a send. The message holds only the provider, the
+    HTTP status and the provider's error code: never its error text, which can repeat the
+    phone number or email address. Safe to log; never sent to the client."""
+
+
 class TooManyAttempts(Exception):
     """The code was voided by its OTP_MAX_ATTEMPTS-th wrong try; a new one must be sent."""
 
@@ -119,9 +125,9 @@ async def _aliyun(number: str, otp: str):
     params["Signature"] = sig
     async with httpx.AsyncClient() as c:
         r = await c.get("https://dysmsapi.aliyuncs.com", params=params, timeout=8)
-        data = r.json()
-        if data.get("Code") != "OK":
-            raise RuntimeError(f"Aliyun error: {data}")
+        code = _json_field(r, "Code")
+        if code != "OK":
+            raise ProviderError(f"Aliyun SendSms HTTP {r.status_code} code {code}")
 
 
 async def _twilio(phone: str, otp: str):
@@ -133,7 +139,16 @@ async def _twilio(phone: str, otp: str):
                   "Body": f"【3D Mirror】Your code: {otp}. Valid 5 min."},
             timeout=8)
         if r.status_code not in (200, 201):
-            raise RuntimeError(f"Twilio error: {r.text}")
+            raise ProviderError(f"Twilio HTTP {r.status_code} code {_json_field(r, 'code')}")
+
+
+def _json_field(r: httpx.Response, name: str):
+    """One field of a JSON error response, or None."""
+    try:
+        body = r.json()
+    except ValueError:
+        return None
+    return body.get(name) if isinstance(body, dict) else None
 
 
 # ── Email ─────────────────────────────────────────────────────────────────────
@@ -157,7 +172,7 @@ async def send_email_otp(email: str) -> str:
             },
             timeout=8)
         if r.status_code not in (200, 202):
-            raise RuntimeError(f"SendGrid error: {r.text}")
+            raise ProviderError(f"SendGrid HTTP {r.status_code}")
     return otp
 
 
