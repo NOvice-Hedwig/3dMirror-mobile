@@ -130,6 +130,30 @@ def test_a_database_built_by_up_has_the_test_databases_schema(fresh_db):
     assert run(_snapshot(fresh_db)) == run(_snapshot(DB_URL))
 
 
+def test_0002_adds_the_disabled_status_and_still_refuses_others(fresh_db):
+    run(_up(fresh_db, migrate.load_migrations()))
+    user = run(_fetch(fresh_db, "INSERT INTO users (phone) VALUES ('+8613800000000') RETURNING id"))
+    uid = user[0]["id"]
+
+    async def insert(status: str, waist: float | None = None):
+        conn = await asyncpg.connect(fresh_db)
+        try:
+            await conn.execute(
+                "INSERT INTO body_analyses (user_id, status, photo_ids, waist_norm)"
+                " VALUES ($1, $2, '{}', $3)", uid, status, waist)
+        finally:
+            await conn.close()
+
+    for status in ("disabled", "unavailable", "failed"):
+        run(insert(status))
+    run(insert("ok", 0.5))
+    with pytest.raises(asyncpg.CheckViolationError, match="body_analyses_status_check"):
+        run(insert("off"))
+    # Like every status but 'ok', a disabled row carries no values.
+    with pytest.raises(asyncpg.CheckViolationError, match="body_analyses_values_match_status"):
+        run(insert("disabled", 0.5))
+
+
 def test_up_applies_only_the_new_files_in_order(fresh_db, tmp_path):
     first = files(tmp_path, {"0001_a.sql": "CREATE TABLE a (id INT);"})
     run(_up(fresh_db, first))
@@ -221,7 +245,7 @@ def test_baseline_records_0001_without_running_it(fresh_db):
     assert recorded(fresh_db) == [(first.version, first.name, first.checksum)]
     assert run(_snapshot(fresh_db)) == before            # schema unchanged
     assert len(run(_fetch(fresh_db, "SELECT 1 FROM users"))) == 1
-    # Afterwards up continues from 0002 (nothing to do while 0001 is the only file).
+    # Afterwards up continues from 0002.
     assert run(_up(fresh_db, migrations)) == [m for m in migrations if m.version > 1]
 
 
