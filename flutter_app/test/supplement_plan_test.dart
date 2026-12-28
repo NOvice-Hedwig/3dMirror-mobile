@@ -23,7 +23,8 @@ import 'package:mirror_3d/providers/profile_provider.dart';
 import 'package:mirror_3d/providers/supplement_provider.dart';
 import 'package:mirror_3d/services/api/profile_api.dart';
 import 'package:mirror_3d/services/api/supplement_api.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_session.dart';
 
 http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
     utf8.encode(json.encode(body)), status, headers: {'content-type': 'application/json'});
@@ -130,7 +131,7 @@ Future<void> tapSave(WidgetTester tester) async {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({'mirror_token': 't', 'mirror_user_id': 'u1'}));
+  setUp(() => seedSession(token: 't', userId: 'u1'));
 
   group('model', () {
     test('plan item and today JSON', () {

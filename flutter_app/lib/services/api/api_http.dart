@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'local_time.dart';
+import 'session_store.dart';
 
 /// Thrown instead of a generic API error when the server rejects the stored token (401).
 ///
@@ -35,22 +36,23 @@ class SessionEvents {
 
   /// Ends the session only if [usedToken] is still the stored token: a late 401 for an
   /// old token (after re-login), or a second parallel 401, must not end the new session.
-  static Future<void> expire(String usedToken) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getString('mirror_token') != usedToken) return;
-    await _clear(prefs);
-    _controller.add(SessionEndReason.expired);
-  }
+  /// Calls run one at a time, so parallel 401s see the token the first one cleared.
+  static Future<void> expire(String usedToken) =>
+      _expiring = _expiring.then((_) async {
+        if (await SessionStore.token() != usedToken) return;
+        await _clear();
+        _controller.add(SessionEndReason.expired);
+      });
+  static Future<void> _expiring = Future.value();
 
   static Future<void> signOut() async {
-    await _clear(await SharedPreferences.getInstance());
+    await _clear();
     _controller.add(SessionEndReason.signedOut);
   }
 
-  static Future<void> _clear(SharedPreferences prefs) async {
-    await prefs.remove('mirror_token');
-    await prefs.remove('mirror_user_id');
-    await prefs.remove(kOnboardedUserKey);
+  static Future<void> _clear() async {
+    await SessionStore.clear();
+    await (await SharedPreferences.getInstance()).remove(kOnboardedUserKey);
   }
 }
 

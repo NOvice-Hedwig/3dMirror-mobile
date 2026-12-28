@@ -27,7 +27,8 @@ import 'package:mirror_3d/models/predict_models.dart';
 import 'package:mirror_3d/providers/home_provider.dart';
 import 'package:mirror_3d/services/api/api_http.dart';
 import 'package:mirror_3d/services/api/predict_api.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_session.dart';
 
 final _cjk = RegExp(r'[㐀-鿿]');
 
@@ -115,7 +116,7 @@ void main() {
   });
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({'mirror_token': 'tok'});
+    seedSession(token: 'tok');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('flutter_timezone'),
       (call) async => call.method == 'getLocalTimezone' ? 'Europe/London' : null,

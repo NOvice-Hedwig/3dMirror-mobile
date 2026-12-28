@@ -19,8 +19,11 @@ import 'package:mirror_3d/providers/profile_provider.dart';
 import 'package:mirror_3d/providers/supplement_provider.dart';
 import 'package:mirror_3d/services/api/api_http.dart';
 import 'package:mirror_3d/services/api/profile_api.dart';
+import 'package:mirror_3d/services/api/session_store.dart';
 import 'package:mirror_3d/services/api/supplement_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_session.dart';
 
 /// GET /users/me and GET /supplements/today answer for whichever account's token the
 /// request carries, and 401 without a known token (the real backend while signed out).
@@ -57,10 +60,8 @@ const _sessionExpiredEn = 'Your session has expired. Please sign in again';
 
 Future<void> _signInAs(String token, String userId) async {
   // What the login screen stores (persistToken + ProfileApi.rememberOnboarded).
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setString('mirror_token', token);
-  await prefs.setString('mirror_user_id', userId);
-  await prefs.setString(kOnboardedUserKey, userId);
+  await SessionStore.save(token: token, userId: userId);
+  await (await SharedPreferences.getInstance()).setString(kOnboardedUserKey, userId);
 }
 
 Future<void> _settle(WidgetTester tester) async {
@@ -89,7 +90,7 @@ void main() {
     tester.view.physicalSize = const Size(1200, 2600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
+    seedSession();
     await _signInAs('t1', 'u1');
 
     await tester.pumpWidget(AppSession(
@@ -137,7 +138,7 @@ void main() {
     tester.view.physicalSize = const Size(1200, 2600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
+    seedSession();
     await _signInAs('t1', 'u1');
 
     await tester.pumpWidget(AppSession(

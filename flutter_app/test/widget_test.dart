@@ -5,11 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mirror_3d/main.dart';
 import 'package:mirror_3d/providers/locale_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_session.dart';
 
 void main() {
-  // Tests have no network; fall back to the default font instead of fetching.
-
   Future<void> pumpApp(WidgetTester tester, AppLanguage language) async {
     await tester.pumpWidget(AppSession(initialLanguage: language));
     // Router redirect (async prefs read) and the entrance animations.
@@ -19,7 +18,7 @@ void main() {
 
   testWidgets('signed out: the app opens on the login screen, in Chinese by default',
       (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    seedSession();
     tester.platformDispatcher.localesTestValue = const [Locale('zh', 'CN')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
 
@@ -32,7 +31,7 @@ void main() {
 
   testWidgets('signed out with English chosen: the login screen is in English',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'locale': 'en'});
+    seedSession(prefs: {'locale': 'en'});
 
     await pumpApp(tester, AppLanguage.en);
 

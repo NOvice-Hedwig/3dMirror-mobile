@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mirror_3d/services/api/api_http.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mirror_3d/services/api/session_store.dart';
+
+import 'support/fake_session.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -19,7 +21,7 @@ void main() {
       const MethodChannel('flutter_timezone'),
       (call) async => call.method == 'getLocalTimezone' ? 'America/New_York' : null,
     );
-    SharedPreferences.setMockInitialValues({'mirror_token': 'tok-A', 'mirror_user_id': 'u1'});
+    seedSession(token: 'tok-A', userId: 'u1');
     events = [];
     sub = SessionEvents.stream.listen(events.add);
   });
@@ -34,8 +36,7 @@ void main() {
         return http.Response('{"detail":"Invalid or expired token"}', status);
       }));
 
-  Future<String?> storedToken() async =>
-      (await SharedPreferences.getInstance()).getString('mirror_token');
+  Future<String?> storedToken() => SessionStore.token();
 
   test('non-401 responses pass through and carry X-Timezone', () async {
     http.Request? seen;
@@ -59,9 +60,8 @@ void main() {
       throwsA(isA<UnauthorizedException>()),
     );
 
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('mirror_token'), isNull);
-    expect(prefs.getString('mirror_user_id'), isNull);
+    expect(await SessionStore.token(), isNull);
+    expect(await SessionStore.userId(), isNull);
     await flush();
     expect(events, [SessionEndReason.expired]);
   });
@@ -80,7 +80,7 @@ void main() {
   });
 
   test('a late 401 for an old token does not log out a newer session', () async {
-    SharedPreferences.setMockInitialValues({'mirror_token': 'tok-NEW', 'mirror_user_id': 'u1'});
+    seedSession(token: 'tok-NEW', userId: 'u1');
     final api = clientReturning(401);
 
     await expectLater(

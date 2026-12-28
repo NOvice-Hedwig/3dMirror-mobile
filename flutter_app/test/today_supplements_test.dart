@@ -22,7 +22,8 @@ import 'package:mirror_3d/models/supplement_plan.dart';
 import 'package:mirror_3d/providers/supplement_provider.dart';
 import 'package:mirror_3d/services/api/api_http.dart';
 import 'package:mirror_3d/services/api/supplement_api.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_session.dart';
 
 http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
     utf8.encode(json.encode(body)), status, headers: {'content-type': 'application/json'});
@@ -141,7 +142,7 @@ void main() {
   });
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({'mirror_token': 't', 'mirror_user_id': 'u1'});
+    seedSession(token: 't', userId: 'u1');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('flutter_timezone'),
       (call) async => call.method == 'getLocalTimezone' ? 'Asia/Shanghai' : null,

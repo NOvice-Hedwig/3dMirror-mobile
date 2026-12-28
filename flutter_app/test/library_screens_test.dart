@@ -18,7 +18,8 @@ import 'package:mirror_3d/features/coach/exercise_library_screen.dart';
 import 'package:mirror_3d/features/home/widgets/log_sheets/diet_log_sheet.dart';
 import 'package:mirror_3d/features/home/widgets/log_sheets/workout_log_sheet.dart';
 import 'package:mirror_3d/services/api/api_http.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_session.dart';
 
 final requests = <http.Request>[];
 final fakeClient = MockClient((req) async {
@@ -126,7 +127,7 @@ void main() {
 
   setUp(() {
     requests.clear();
-    SharedPreferences.setMockInitialValues({'mirror_token': 'tok'});
+    seedSession(token: 'tok');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('flutter_timezone'),
       (call) async => call.method == 'getLocalTimezone' ? 'Europe/London' : null,

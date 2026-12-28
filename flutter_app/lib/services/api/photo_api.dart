@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'session_store.dart';
 
 import '../../models/body_photo.dart';
 import 'api_http.dart';
@@ -104,8 +104,7 @@ class PhotoApi {
   // ── helpers ────────────────────────────────────────────────────────────────
 
   Future<String> _token() async {
-    final prefs = await SharedPreferences.getInstance();
-    final t = prefs.getString('mirror_token');
+    final t = await SessionStore.token();
     if (t == null) throw const PhotoException('not signed in');
     return t;
   }

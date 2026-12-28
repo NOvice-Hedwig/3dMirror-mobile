@@ -17,7 +17,8 @@ import 'package:mirror_3d/features/home/widgets/log_sheets/workout_log_sheet.dar
 import 'package:mirror_3d/models/log_models.dart';
 import 'package:mirror_3d/models/log_values.dart';
 import 'package:mirror_3d/services/api/api_http.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_session.dart';
 
 // The values the sheets sent before i18n. They are stored by the backend, so they must
 // never change; this list is the contract.
@@ -177,7 +178,7 @@ void main() {
 
     setUp(() {
       requests.clear();
-      SharedPreferences.setMockInitialValues({'mirror_token': 'tok'});
+      seedSession(token: 'tok');
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('flutter_timezone'),
         (call) async => call.method == 'getLocalTimezone' ? 'Europe/London' : null,

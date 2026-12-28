@@ -18,7 +18,8 @@ import 'package:mirror_3d/features/home/widgets/log_sheets/supplement_log_sheet.
 import 'package:mirror_3d/features/home/widgets/log_sheets/workout_log_sheet.dart';
 import 'package:mirror_3d/models/log_values.dart';
 import 'package:mirror_3d/services/api/api_http.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_session.dart';
 
 const _screenWidth = 1080 / 2.625;
 
@@ -92,7 +93,7 @@ void main() {
   });
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({'mirror_token': 'tok'});
+    seedSession(token: 'tok');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('flutter_timezone'),
       (call) async => call.method == 'getLocalTimezone' ? 'Europe/London' : null,

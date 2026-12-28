@@ -16,6 +16,8 @@ import 'package:mirror_3d/providers/profile_provider.dart';
 import 'package:mirror_3d/services/api/profile_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_session.dart';
+
 /// Requests the fake backend received.
 final requests = <http.Request>[];
 
@@ -59,7 +61,7 @@ Finder richText(String text) => find.byWidgetPredicate(
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    seedSession();
     requests.clear();
   });
 

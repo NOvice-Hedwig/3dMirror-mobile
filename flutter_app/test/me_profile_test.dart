@@ -13,7 +13,8 @@ import 'package:mirror_3d/features/me/account_mask.dart';
 import 'package:mirror_3d/features/me/me_screen.dart';
 import 'package:mirror_3d/providers/profile_provider.dart';
 import 'package:mirror_3d/services/api/profile_api.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_session.dart';
 
 /// A backend holding one profile: GET returns it, PATCH merges the body into it
 /// (trimming display_name like the server), unless [patchError] is set.
@@ -71,7 +72,7 @@ Future<void> pumpMe(WidgetTester tester, FakeProfileBackend backend, String lang
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({'mirror_token': 't', 'mirror_user_id': 'u1'}));
+  setUp(() => seedSession(token: 't', userId: 'u1'));
 
   group('maskAccountId', () {
     test('phone: country code, first 3 and last 2 of the national number', () {

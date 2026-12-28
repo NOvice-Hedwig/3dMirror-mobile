@@ -20,6 +20,8 @@ import 'package:mirror_3d/services/api/api_http.dart';
 import 'package:mirror_3d/services/api/profile_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_session.dart';
+
 const _onboarding = MirrorRoute.onboarding;
 const _photo      = MirrorRoute.photoCapture;
 const _auth       = MirrorRoute.auth;
@@ -71,7 +73,7 @@ Future<void> pumpScreen(WidgetTester tester, Widget screen, ProfileApi api,
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({'mirror_token': 't', 'mirror_user_id': 'u1'});
+    seedSession(token: 't', userId: 'u1');
     requests.clear();
   });
 
@@ -134,8 +136,7 @@ void main() {
   });
 
   test('signing out forgets which account onboarded on this device', () async {
-    SharedPreferences.setMockInitialValues(
-        {'mirror_token': 't', 'mirror_user_id': 'u1', kOnboardedUserKey: 'u1'});
+    seedSession(token: 't', userId: 'u1', prefs: {kOnboardedUserKey: 'u1'});
     await SessionEvents.signOut();
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(kOnboardedUserKey), isNull);

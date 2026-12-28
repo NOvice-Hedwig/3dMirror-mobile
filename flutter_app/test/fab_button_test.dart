@@ -20,7 +20,8 @@ import 'package:mirror_3d/features/home/widgets/log_sheets/sleep_log_sheet.dart'
 import 'package:mirror_3d/features/home/widgets/log_sheets/supplement_log_sheet.dart';
 import 'package:mirror_3d/features/home/widgets/log_sheets/workout_log_sheet.dart';
 import 'package:mirror_3d/services/api/api_http.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fake_session.dart';
 
 const _dpr = 2.625;
 const _margin = 8.0;
@@ -80,7 +81,7 @@ void main() {
     http.runWithClient(() => ApiHttp.instance, () => fakeClient);
   });
 
-  setUp(() => SharedPreferences.setMockInitialValues({'mirror_token': 'tok'}));
+  setUp(() => seedSession(token: 'tok'));
 
   // The test font draws every glyph 1 em wide, about twice as wide as the app's Barlow, so
   // font scale 0.5 here is roughly the default size on a phone.

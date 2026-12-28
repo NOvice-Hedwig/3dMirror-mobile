@@ -18,6 +18,7 @@ import '../../features/me/me_screen.dart';
 import '../../features/snapshot/snapshot_screen.dart';
 import '../../features/supplements/supplement_plan_screen.dart';
 import '../../services/api/api_http.dart' show kOnboardedUserKey;
+import '../../services/api/session_store.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/root_shell.dart';
 
@@ -75,8 +76,8 @@ GoRouter createAppRouter() => GoRouter(
     final prefs = await SharedPreferences.getInstance();
     return routeRedirect(
       path:            state.fullPath ?? '',
-      token:           prefs.getString('mirror_token'),
-      userId:          prefs.getString('mirror_user_id'),
+      token:           await SessionStore.token(),
+      userId:          await SessionStore.userId(),
       onboardedUserId: prefs.getString(kOnboardedUserKey),
     );
   },

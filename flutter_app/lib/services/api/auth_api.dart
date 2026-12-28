@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'session_store.dart';
 import '../../core/l10n/error_text.dart';
 import 'api_http.dart';
 import '../../core/config/api_config.dart';
@@ -70,17 +70,12 @@ class AuthApi {
     return AuthResponse.fromJson(r);
   }
 
-  Future<void> persistToken(String token, String userId) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString('mirror_token', token);
-    await p.setString('mirror_user_id', userId);
-  }
+  Future<void> persistToken(String token, String userId) =>
+      SessionStore.save(token: token, userId: userId);
 
-  Future<String?> getToken() async =>
-      (await SharedPreferences.getInstance()).getString('mirror_token');
+  Future<String?> getToken() => SessionStore.token();
 
-  Future<String?> getUserId() async =>
-      (await SharedPreferences.getInstance()).getString('mirror_user_id');
+  Future<String?> getUserId() => SessionStore.userId();
 
   Future<bool> isLoggedIn() async => (await getToken()) != null;
 
