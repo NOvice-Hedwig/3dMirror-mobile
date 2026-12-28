@@ -15,7 +15,7 @@ Map<String, dynamic> record({
   'id': '11111111-2222-3333-4444-555555555555',
   'status': status,
   'created_at': '2026-11-14T03:30:00Z',
-  'model': status == 'unavailable' ? null : 'claude-haiku-4-5-20251001',
+  'model': status == 'unavailable' || status == 'disabled' ? null : 'claude-haiku-4-5-20251001',
   'photo_ids': ['aaaaaaaa-0000-0000-0000-000000000001'],
   'shoulder_width_norm': shoulder,
   'waist_norm': waist,
@@ -64,6 +64,25 @@ void main() {
       expect(bodyAnalysisStatusLabel(zh, f.status), '体型分析失败，请稍后重新拍照');
       expect(bodyAnalysisStatusLabel(en, f.status),
           'Body analysis failed. Please retake the photos later');
+    });
+
+    test('disabled (analysis turned off on the server): no values; label in both languages',
+        () {
+      final d = BodyAnalysis.fromJson(record(status: 'disabled',
+          shoulder: null, waist: null, hip: null, limb: null,
+          detail: 'photo analysis is turned off on this server'));
+      expect(d.status, AnalysisStatus.disabled);
+      expect(d.values.hasAnyValue, isFalse);
+      expect(d.model, isNull);
+      expect(bodyAnalysisStatusLabel(zh, d.status), 'AI 分析未开启');
+      expect(bodyAnalysisStatusLabel(en, d.status), 'AI analysis is off');
+    });
+
+    test('every status has its own label in each language', () {
+      for (final s in [zh, en]) {
+        final labels = AnalysisStatus.values.map((a) => bodyAnalysisStatusLabel(s, a)).toSet();
+        expect(labels, hasLength(AnalysisStatus.values.length));
+      }
     });
 
     test('an unknown status is treated as failed', () {

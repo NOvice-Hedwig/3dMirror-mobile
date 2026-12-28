@@ -352,6 +352,7 @@
   "analysisStatusOk": "体型分析已完成",
   "analysisStatusUnavailable": "体型分析暂不可用",
   "analysisStatusFailed": "体型分析失败，请稍后重新拍照",
+  "analysisStatusDisabled": "AI 分析未开启",
   "workoutOther": "其他",
   "inputBodyDataTitle": "BODY  ·  DATA",
   "inputActivityTitle": "TODAY'S ACTIVITY",

@@ -1837,6 +1837,12 @@ abstract class S {
   /// **'体型分析失败，请稍后重新拍照'**
   String get analysisStatusFailed;
 
+  /// No description provided for @analysisStatusDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 分析未开启'**
+  String get analysisStatusDisabled;
+
   /// No description provided for @workoutOther.
   ///
   /// In zh, this message translates to:

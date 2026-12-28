@@ -897,6 +897,9 @@ class SZh extends S {
   String get analysisStatusFailed => '体型分析失败，请稍后重新拍照';
 
   @override
+  String get analysisStatusDisabled => 'AI 分析未开启';
+
+  @override
   String get workoutOther => '其他';
 
   @override

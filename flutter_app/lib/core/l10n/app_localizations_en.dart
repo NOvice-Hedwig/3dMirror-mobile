@@ -909,6 +909,9 @@ class SEn extends S {
       'Body analysis failed. Please retake the photos later';
 
   @override
+  String get analysisStatusDisabled => 'AI analysis is off';
+
+  @override
   String get workoutOther => 'Other';
 
   @override

@@ -74,8 +74,9 @@ class PhotoAnalysisResult {
 // ─── BodyAnalysis ─────────────────────────────────────────────────────────────
 
 /// 'ok' = at least one value estimated; 'unavailable' = analysis not configured on the server;
-/// 'failed' = the run failed (see [BodyAnalysis.detail]).
-enum AnalysisStatus { ok, unavailable, failed }
+/// 'failed' = the run failed (see [BodyAnalysis.detail]); 'disabled' = analysis is turned off
+/// on the server (PHOTO_ANALYSIS_PROVIDER=disabled): the photos were kept and sent nowhere.
+enum AnalysisStatus { ok, unavailable, failed, disabled }
 
 /// One stored analysis run (GET /photos/analysis/latest, POST /photos/analyze).
 class BodyAnalysis {

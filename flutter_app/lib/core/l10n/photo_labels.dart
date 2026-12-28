@@ -21,4 +21,5 @@ String bodyAnalysisStatusLabel(S s, AnalysisStatus status) => switch (status) {
   AnalysisStatus.ok          => s.analysisStatusOk,
   AnalysisStatus.unavailable => s.analysisStatusUnavailable,
   AnalysisStatus.failed      => s.analysisStatusFailed,
+  AnalysisStatus.disabled    => s.analysisStatusDisabled,
 };

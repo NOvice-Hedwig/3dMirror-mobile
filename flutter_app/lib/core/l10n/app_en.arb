@@ -342,6 +342,7 @@
   "analysisStatusOk": "Body analysis complete",
   "analysisStatusUnavailable": "Body analysis is currently unavailable",
   "analysisStatusFailed": "Body analysis failed. Please retake the photos later",
+  "analysisStatusDisabled": "AI analysis is off",
   "workoutOther": "Other",
   "inputBodyDataTitle": "BODY  ·  DATA",
   "inputActivityTitle": "TODAY'S ACTIVITY",

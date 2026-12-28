@@ -56,8 +56,9 @@ class PhotoApi {
 
   // ── Analyze ────────────────────────────────────────────────────────────────
 
-  /// Runs the analysis and returns the stored record. A failed or unavailable analysis is
-  /// still a record (HTTP 200, check [BodyAnalysis.status]); throws only on transport errors.
+  /// Runs the analysis and returns the stored record. A failed, unavailable or disabled
+  /// analysis is still a record (HTTP 200, check [BodyAnalysis.status]); throws only on
+  /// transport errors.
   Future<BodyAnalysis> analyzePhotos(List<String> photoIds) async {
     final token = await _token();
     // Form-encoded, repeated field: matches FastAPI's `photo_ids: list[str] = Form(...)`.
