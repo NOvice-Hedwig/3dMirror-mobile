@@ -6,15 +6,13 @@ import '../../core/l10n/error_text.dart';
 import '../../models/predict_models.dart';
 import 'auth_api.dart';
 import 'api_http.dart';
+import '../../core/config/api_config.dart';
 
 class PredictApi {
   PredictApi._();
   static final PredictApi instance = PredictApi._();
 
-  static const _base = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000',
-  );
+  static const _base = kApiBaseUrl;
 
   Future<Map<String, String>> _headers() async {
     final token  = await AuthApi.instance.getToken() ?? '';

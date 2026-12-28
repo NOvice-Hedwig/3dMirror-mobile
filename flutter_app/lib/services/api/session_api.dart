@@ -3,13 +3,13 @@ import 'package:http/http.dart' as http;
 import '../../models/models.dart';
 import 'auth_api.dart';
 import 'api_http.dart';
+import '../../core/config/api_config.dart';
 
 class SessionApi {
   SessionApi._();
   static final SessionApi instance = SessionApi._();
 
-  static const _base = String.fromEnvironment('API_BASE_URL',
-      defaultValue: 'http://10.0.2.2:8000');
+  static const _base = kApiBaseUrl;
 
   Future<Map<String, String>> _headers() async {
     final token  = await AuthApi.instance.getToken() ?? '';

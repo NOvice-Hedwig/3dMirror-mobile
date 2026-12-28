@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/l10n/error_text.dart';
 import 'api_http.dart';
+import '../../core/config/api_config.dart';
 
 class AuthResponse {
   final String userId, token;
@@ -43,8 +44,7 @@ class AuthApi {
   AuthApi._();
   static final AuthApi instance = AuthApi._();
 
-  static const _base = String.fromEnvironment('API_BASE_URL',
-      defaultValue: 'http://10.0.2.2:8000');
+  static const _base = kApiBaseUrl;
 
   Future<void> sendPhoneOtp(String phone) =>
       _post('/auth/phone/send', {'phone': phone});

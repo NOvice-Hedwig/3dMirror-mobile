@@ -4,13 +4,13 @@ import '../../models/coach_models.dart';
 import '../../models/models.dart';
 import 'auth_api.dart';
 import 'api_http.dart';
+import '../../core/config/api_config.dart';
 
 class CoachApi {
   CoachApi._();
   static final CoachApi instance = CoachApi._();
 
-  static const _base = String.fromEnvironment('API_BASE_URL',
-      defaultValue: 'http://10.0.2.2:8000');
+  static const _base = kApiBaseUrl;
 
   Future<Map<String, String>> _headers() async {
     final token  = await AuthApi.instance.getToken() ?? '';

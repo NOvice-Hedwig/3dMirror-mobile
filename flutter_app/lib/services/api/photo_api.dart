@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/body_photo.dart';
 import 'api_http.dart';
+import '../../core/config/api_config.dart';
 
 /// A failed photo request. Not shown to users (screens show their own translated text),
 /// so the message is a technical English description.
@@ -21,8 +22,7 @@ class PhotoApi {
   PhotoApi._();
   static final PhotoApi instance = PhotoApi._();
 
-  static const _base = String.fromEnvironment('API_BASE_URL',
-      defaultValue: 'http://10.0.2.2:8000');
+  static const _base = kApiBaseUrl;
 
   // ── Upload ─────────────────────────────────────────────────────────────────
 

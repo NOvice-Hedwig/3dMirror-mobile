@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../core/l10n/error_text.dart';
 import '../../models/supplement_plan.dart';
 import 'auth_api.dart';
+import '../../core/config/api_config.dart';
 
 /// A rejected supplement plan request. Show it with `serverErrorText(S.of(context), e)`.
 class SupplementException implements Exception, ServerError {
@@ -35,8 +36,7 @@ class SupplementApi {
   SupplementApi(this._http);
   final http.Client _http;
 
-  static const _base = String.fromEnvironment('API_BASE_URL',
-      defaultValue: 'http://10.0.2.2:8000');
+  static const _base = kApiBaseUrl;
 
   Future<Map<String, String>> _headers() async => {
     'Content-Type': 'application/json',
