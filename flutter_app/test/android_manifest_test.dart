@@ -14,4 +14,12 @@ void main() {
       isTrue,
     );
   });
+
+  // The token lives in flutter_secure_storage (Android Keystore). A backup restored on
+  // another device can't be decrypted there, and the app keeps nothing else worth backing up.
+  test('the app opts out of Android backup', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final application = RegExp(r'<application\b[^>]*>').firstMatch(manifest)!.group(0)!;
+    expect(application, contains('android:allowBackup="false"'));
+  });
 }
