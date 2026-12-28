@@ -11,11 +11,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import api_errors
+import config
 import migrate
 from database import Database
 from routers import sessions, users, photos
 from auth.router import router as auth_router
 from routers import logs, predict, coach, challenge, supplements
+
+# Refuses to start (ConfigError) when a setting is missing or unsafe: see config.py.
+SETTINGS = config.settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -39,12 +43,17 @@ app = FastAPI(
 
 api_errors.install(app)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
+
+def install_cors(app: FastAPI, origins: tuple[str, ...]) -> None:
+    """Allow browser calls from these origins only; none configured means no CORS at all
+    (the mobile app doesn't need it)."""
+    if origins:
+        app.add_middleware(CORSMiddleware, allow_origins=list(origins),
+                           allow_methods=["*"], allow_headers=["*"])
+
+
+install_cors(app, SETTINGS.cors_origins)
 
 app.include_router(auth_router,          prefix="/auth",     tags=["auth"])
 app.include_router(users.router,         prefix="/users",    tags=["users"])

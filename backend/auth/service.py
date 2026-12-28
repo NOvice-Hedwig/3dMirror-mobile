@@ -11,11 +11,12 @@ from typing import Optional
 import httpx
 import jwt
 
+import config
 from auth.identity import Phone
 
 # ── Config ────────────────────────────────────────────────────────────────────
 
-JWT_SECRET      = os.environ.get("JWT_SECRET", "dev-secret-change-in-prod")
+# The signing secret comes from config.settings() (required, no fallback).
 JWT_ALGORITHM   = "HS256"
 JWT_EXPIRE_DAYS = 90
 
@@ -33,7 +34,7 @@ EMAIL_FROM      = os.getenv("EMAIL_FROM", "noreply@3dmirror.app")
 
 APPLE_BUNDLE_ID = os.getenv("APPLE_BUNDLE_ID", "com.yourcompany.3dmirror")
 
-DEV_MODE    = os.getenv("DEV_MODE", "").lower() in ("1", "true", "yes")
+DEV_MODE    = config.env_flag(os.getenv("DEV_MODE"))   # refused in production (config.py)
 DEV_OTP     = "123456"   # 开发环境固定验证码
 
 OTP_TTL = 300   # 5 minutes
@@ -174,8 +175,8 @@ def create_jwt(user_id: str) -> str:
         {"sub": user_id,
          "iat": datetime.now(timezone.utc),
          "exp": datetime.now(timezone.utc) + timedelta(days=JWT_EXPIRE_DAYS)},
-        JWT_SECRET, algorithm=JWT_ALGORITHM,
+        config.settings().jwt_secret, algorithm=JWT_ALGORITHM,
     )
 
 def decode_jwt(token: str) -> dict:
-    return jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    return jwt.decode(token, config.settings().jwt_secret, algorithms=[JWT_ALGORITHM])
