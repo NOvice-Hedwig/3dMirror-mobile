@@ -130,7 +130,7 @@ Not present: `flutter_unity_widget`. [BRIDGE_SPEC.md](unity_project/BRIDGE_SPEC.
 | Twilio | OTP to every other country (sent E.164) | `DEV_MODE=false` and phone login outside CN |
 | SendGrid | Email OTP | `DEV_MODE=false` and email login |
 | Apple Sign-In (`appleid.apple.com/auth/keys`) | Verify identity tokens | Apple login. Always live, no dev bypass |
-| Anthropic API | Estimate body proportions from photos | Optional. Without a key each analysis is stored with status `unavailable` |
+| Anthropic API | Estimate body proportions from photos | Only with `PHOTO_ANALYSIS_PROVIDER=anthropic` (since 2026-12-28; the default `disabled` sends photos nowhere). Without a key each analysis is stored with status `unavailable` |
 
 ---
 
@@ -190,7 +190,8 @@ All of these are listed in [backend/.env.example](backend/.env.example); `tests/
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | empty | intl phone login | |
 | `SENDGRID_API_KEY`, `EMAIL_FROM` | empty / `noreply@3dmirror.app` | email login | |
 | `APPLE_BUNDLE_ID` | `com.yourcompany.3dmirror` | Apple login | JWT audience check |
-| `ANTHROPIC_API_KEY` | — | optional | Without it, photo analysis is stored with status `unavailable` |
+| `PHOTO_ANALYSIS_PROVIDER` | `disabled` | optional | Where body photos are sent for analysis (since 2026-12-28): `disabled` (nowhere; each analysis is stored with status `disabled`) or `anthropic`. Any other value stops the backend at startup |
+| `ANTHROPIC_API_KEY` | — | with `anthropic` | Without it, photo analysis is stored with status `unavailable` |
 | `VISION_MODEL` | `claude-haiku-4-5-20251001` | optional | Model ID for photo analysis (Claude Haiku 4.5, still active). Stored per analysis in `body_analyses.model` |
 | `UPLOAD_DIR` | `uploads` | optional | Photos go on local disk, relative to the CWD |
 | `AUTH_SEND_LIMIT_IP_PER_MINUTE`, `AUTH_SEND_LIMIT_IP_PER_HOUR` | `5` / `20` | optional | Per-client-IP limit on sending codes. Raise only for automated test runs from one IP (§7) |
@@ -248,7 +249,9 @@ git ls-files --eol | grep w/crlf          # should print nothing
 │   │   ├── users.py  sessions.py  photos.py  logs.py  predict.py  coach.py  challenge.py
 │   ├── services/
 │   │   ├── photo_service.py       Disk writes, body_photos and body_analyses SQL
-│   │   └── llm_service.py         Claude vision call (async), image type sniffing, reply parsing
+│   │   └── analysis/              PhotoAnalyzer interface (base.py), chosen by PHOTO_ANALYSIS_PROVIDER:
+│   │                              disabled.py (sends nothing), anthropic.py (Claude vision call,
+│   │                              image type sniffing, reply parsing)
 │   ├── scripts/                   report_timezone_skew.py (read-only audit of pre-fix timestamps)
 │   ├── tests/
 │   │   ├── test_auth.py           Unit tests (mocked DB)
@@ -353,7 +356,7 @@ The files in [backend/migrations/](backend/migrations/) are the single source of
 | `users` | `id UUID`, `phone UNIQUE`, `email CITEXT UNIQUE`, `apple_id UNIQUE`, `display_name`, `locale DEFAULT 'zh'`, `gender`, `height_cm`, `birth_year SMALLINT`, `goal`, `start_weight_kg`, `onboarded_at`, `terms_accepted_at`, `target_avatar_params JSONB`, `challenge_goal JSONB`, `challenge_start_date DATE`, timestamps | CHECK: at least one of phone/email/apple_id. Profile values are checked by the API, not the database (§6 "Profile and onboarding"). `locale` can be set with `PATCH /users/me` (`zh`/`en`); the app doesn't send it yet (its language stays in device prefs) |
 | `sessions` | `user_id → users`, `body_data JSONB NOT NULL`, `avatar_params JSONB NOT NULL`, `activity_data JSONB`, `thumbnail_url`, `created_at` | Index `(user_id, created_at DESC)`. The core "check-in" record |
 | `body_photos` | `user_id`, `session_id → sessions (nullable)`, `angle ∈ {front,side,back}`, `file_path`, `llm_analysis JSONB` | `session_id` is never set. `llm_analysis` is **legacy**: no longer written or read since 2026-11-14, old rows kept (all `{}`) |
-| `body_analyses` | `user_id`, `created_at`, `status ∈ {ok,unavailable,failed}`, `model`, `photo_ids uuid[]`, four nullable `*_norm` proportions, `detail` | One row per photo analysis run. Contract in §6 |
+| `body_analyses` | `user_id`, `created_at`, `status ∈ {ok,unavailable,failed,disabled}` (`disabled` since 0002, 2026-12-28), `model`, `photo_ids uuid[]`, four nullable `*_norm` proportions, `detail` | One row per photo analysis run. Contract in §6 |
 | `session_summary` (view) | flattens weight/body-fat/waist/workout_type | Unused by code |
 | `workout_logs` | `type`, `sub_type`, `duration_min`, `intensity`, `with_weight`, `muscle_group`, `sets JSONB`, `estimated_kcal`, `logged_at` | |
 | `diet_logs` | `meal ∈ {早餐,午餐,晚餐,加餐}`, `food_name`, `grams`, `calories`, `protein_g`, `entry_method` | Enum values are Chinese literals |
@@ -400,7 +403,7 @@ Formats:
 | `GET /sessions/{id}` | — | `SessionOut` / 404 |
 | `POST /photos/upload` | multipart, `front`/`side`/`back` files (≤10 MB, jpeg/png/webp/heic) | `{photo_ids[]}` |
 | `POST /photos/analyze` | form `photo_ids` (repeated) | The stored `body_analyses` record (§6 contract). **200 even when the analysis failed** (check `status`); 404 unknown photos; 422 malformed IDs |
-| `GET /photos/analysis/latest` | optional `?status=ok\|unavailable\|failed` | The user's most recent analysis record; 404 if none |
+| `GET /photos/analysis/latest` | optional `?status=ok\|unavailable\|failed\|disabled` | The user's most recent analysis record; 404 if none |
 | `GET /photos?session_id=` | — | `{photos[]}` (`file_path` is a server-local path; no static serving) |
 | `POST /logs/workout` | `{type, sub_type, duration_min, intensity, with_weight, muscle_group?, sets?, estimated_kcal?}` | 201 `{id}` |
 | `POST /logs/diet` | `{meal, food_name, grams?, calories, protein_g?, entry_method}` | 201 `{id}` |
@@ -449,7 +452,7 @@ Riverpod API styles are mixed: legacy `StateNotifier`, `Notifier`, `AsyncNotifie
 
 ### Backend configuration
 
-Environment variables only (§2.2). `load_dotenv()` runs at the top of `main.py`. Since 2026-12-27, `config.settings()` (called when `main.py` is imported) reads and checks `APP_ENV`, `JWT_SECRET`, `DEV_MODE` and `CORS_ORIGINS` and raises `ConfigError` listing every problem; `APP_ENV=production` adds the production checks. The other variables are still read at import time as module globals in `auth/service.py`, `auth/rate_limit.py`, `llm_service.py` and `photo_service.py`. There is no logging configuration.
+Environment variables only (§2.2). `load_dotenv()` runs at the top of `main.py`. Since 2026-12-27, `config.settings()` (called when `main.py` is imported) reads and checks `APP_ENV`, `JWT_SECRET`, `DEV_MODE`, `CORS_ORIGINS` and (since 2026-12-28) `PHOTO_ANALYSIS_PROVIDER` and raises `ConfigError` listing every problem; `APP_ENV=production` adds the production checks. The other variables are still read at import time as module globals in `auth/service.py`, `auth/rate_limit.py`, `services/analysis/anthropic.py` and `photo_service.py`. There is no logging configuration.
 
 ### Login identifiers and send limits (since 2026-10-27)
 
@@ -584,7 +587,9 @@ Environment variables only (§2.2). `load_dotenv()` runs at the top of `main.py`
 
 **Flow:**
 1. After uploading body photos, `photo_capture_screen.dart` calls `latestBodyAnalysisProvider.notifier.analyze(photoIds)` in the background; the user isn't blocked.
-2. The backend runs Claude vision and **stores every run** in `body_analyses`, including unavailable and failed ones, and returns the record.
+2. The backend runs the analyzer chosen by `PHOTO_ANALYSIS_PROVIDER` (`services/analysis/`) and **stores every run** in `body_analyses`, including disabled, unavailable and failed ones, and returns the record.
+   - **`disabled`** (the default, since 2026-12-28): the photos are stored on the server and sent nowhere; they aren't even opened. Every run is stored with status `disabled` and no values.
+   - **`anthropic`**: Claude vision, as described below.
 3. The provider holds the latest record. It loads from `GET /photos/analysis/latest` on first read and is reset on sign-out.
 
 **Record** (`body_analyses` row = API response = Flutter `BodyAnalysis`):
@@ -592,15 +597,15 @@ Environment variables only (§2.2). `load_dotenv()` runs at the top of `main.py`
 | Field | Type | Null? | Meaning |
 |---|---|---|---|
 | `id` | UUID | no | Analysis run ID |
-| `status` | `ok` \| `unavailable` \| `failed` | no | `ok`: **at least one** proportion was estimated (enforced by a DB constraint). `unavailable`: no `ANTHROPIC_API_KEY` on the server. `failed`: see `detail`. Unknown values are treated as `failed` by the app |
+| `status` | `ok` \| `unavailable` \| `failed` \| `disabled` | no | `ok`: **at least one** proportion was estimated (enforced by a DB constraint). `unavailable`: no `ANTHROPIC_API_KEY` on the server. `failed`: see `detail`. `disabled` (since 2026-12-28): analysis is turned off on the server (`PHOTO_ANALYSIS_PROVIDER=disabled`). Unknown values are treated as `failed` by the app |
 | `created_at` | timestamptz | no | When the run finished; aware UTC from `clock.now_utc()` (the app converts it to local time) |
-| `model` | text | yes | Model ID used (e.g. `claude-haiku-4-5-20251001`); null when `unavailable` |
+| `model` | text | yes | Model ID used (e.g. `claude-haiku-4-5-20251001`); null when `unavailable` or `disabled` |
 | `photo_ids` | UUID[] | no | Photos submitted. No foreign key, so IDs stay even if a photo is deleted later |
 | `shoulder_width_norm` | float 0–1 | yes | Relative shoulder width: 0 = narrow, 1 = very broad |
 | `waist_norm` | float 0–1 | yes | Relative waist circumference: 0 = very slim, 1 = very wide |
 | `hip_norm` | float 0–1 | yes | Relative hip width: 0 = narrow, 1 = very wide |
 | `limb_proportion_norm` | float 0–1 | yes | Relative limb length vs torso: 0 = short limbs, 1 = long limbs |
-| `detail` | text | yes | Reason for `unavailable`/`failed` (e.g. `API error 529 (InternalServerError)`, `no photo in a supported format …`), or a note on an `ok` run (e.g. `skipped 1 photo(s): HEIC/HEIF`). For logs and debugging, not for display |
+| `detail` | text | yes | Reason for `unavailable`/`failed`/`disabled` (e.g. `API error 529 (InternalServerError)`, `no photo in a supported format …`), or a note on an `ok` run (e.g. `skipped 1 photo(s): HEIC/HEIF`). For logs and debugging, not for display |
 
 **Units and null rules:**
 - Proportions are **unitless model estimates on a 0–1 scale**, not measurements in cm. They're clamped to [0, 1], and the DB enforces the range.
@@ -612,12 +617,14 @@ Environment variables only (§2.2). `load_dotenv()` runs at the top of `main.py`
 - HEIC/HEIF (uploadable, but not accepted by the API) and unreadable files are **skipped**. If nothing usable remains, the run is `failed`.
 - The app itself always uploads JPEG, so HEIC only comes from other clients. To analyze HEIC, convert server-side first (e.g. with `pillow-heif`); this isn't done yet (§8.2 #8).
 
+**Development data (2026-12-28):** the 11 photos `mirror_db` held from development (5 test accounts, June–October 2026) were deleted with their files in `backend/uploads/`, after a `pg_dump` checked with `pg_restore --list`. There were no analyses to delete.
+
 **Failure handling:** API errors (4xx/5xx after the SDK's 2 retries), connection errors or timeouts (60 s), refusals and unparseable replies are all stored as `failed` and returned with **HTTP 200**, never a 500. The client uses `anthropic.AsyncAnthropic`, so the server isn't blocked during the call.
 
 **Reading it in the app:**
 - `ref.watch(latestBodyAnalysisProvider)` gives an `AsyncValue<BodyAnalysis?>`.
 - `.values` is a `PhotoAnalysisResult` (`shoulderWidthNorm`, `waistNorm`, `hipNorm`, `limbProportionNorm`).
-- `bodyAnalysisStatusLabel(S.of(context), analysis.status)` (`core/l10n/photo_labels.dart`) gives the status text in the app language. It replaced `BodyAnalysis.statusLabel`, so the model holds data only.
+- `bodyAnalysisStatusLabel(S.of(context), analysis.status)` (`core/l10n/photo_labels.dart`) gives the status text in the app language. It replaced `BodyAnalysis.statusLabel`, so the model holds data only. For `disabled` it is "AI analysis is off" / 「AI 分析未开启」 (since 2026-12-28); no screen shows any status yet.
 - `PhotoApi.fetchLatestAnalysis(okOnly: true)` (`?status=ok`) gets the latest run that has values.
 
 > **Note for the avatar owner (decision needed):** `AvatarParams.applyPhotoAnalysis` (`models.dart`) reads the key **`shoulder_norm`**, but the analysis field is **`shoulder_width_norm`**. Passing the analysis values directly would silently ignore the shoulder estimate.
@@ -774,14 +781,14 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Suite | Location | Status (run 2026-10-12) |
 |---|---|---|
 | Backend unit | `backend/tests/test_auth.py`, 8 tests | **8 pass** with `DEV_MODE=true` and with `DEV_MODE=false` (since 2026-12-27, §8.2 #5). The send tests patch `auth.router.send_*_otp` and check the send was awaited with the normalized phone or email. Since 2026-12-27 also `/health`: 200 with the fake pool, 503 when the pool isn't connected, the query fails or it hangs |
-| Backend release blockers (unit, 2026-12-27) | `test_config.py` 35, `test_otp.py` 11, `test_provider_errors.py` 9, `test_apple_email_race.py` 2, `test_env_example.py` 2 | **59 pass**: the startup settings check (missing or unknown `APP_ENV`, missing `JWT_SECRET`, and each production refusal, all listed at once); 5 wrong codes void a code (endpoint sequence 4×400, 429, then the right code 400) and a new code resets the count; provider failures with the number or address in their error text return and log none of it; an Apple email taken between the check and the insert; every variable the backend reads is in `.env.example` |
+| Backend release blockers (unit, 2026-12-27) | `test_config.py` 46, `test_otp.py` 11, `test_provider_errors.py` 9, `test_apple_email_race.py` 2, `test_env_example.py` 2 | **70 pass**: the startup settings check (missing or unknown `APP_ENV`, missing `JWT_SECRET`, and each production refusal, all listed at once; since 2026-12-28 `PHOTO_ANALYSIS_PROVIDER`: unset or blank is `disabled`, unknown values refused); 5 wrong codes void a code (endpoint sequence 4×400, 429, then the right code 400) and a new code resets the count; provider failures with the number or address in their error text return and log none of it; an Apple email taken between the check and the insert; every variable the backend reads is in `.env.example` |
 | Backend integration | `backend/tests/integration/test_api_integration.py`, 43 tests | **43 pass** against a live server and a disposable Postgres database (2026-11-16: checks for `predict_not_enough_data`, `challenge_not_set`, and code + params on coach cards). 2026-12-10: the 5 supplement-reminder tests were removed with the reminder fields |
 | Backend timezone rules | `backend/tests/integration/test_timezone_rules.py`, 17 tests | **17 pass** (2026-12-05) in-process with a frozen clock against the same disposable database. The 7 predict tests cover: same local day → 400, local vs UTC day, a 2-day trend, and 422 without `X-Timezone` or with `weeks` out of range. Before the fix (at `a62d365`), the same-day test failed with 200 and 13.1 kg, reproducing §8.2 #18 |
 | Backend predict (unit) | `backend/tests/test_predict.py`, 28 tests | **28 pass** (2026-12-05): local-day grouping, the 7-day/90-day rules, outliers at either end, caps, output ranges, null metrics, a 20-day-old baseline and horizon, confidence, and the §8.2 #18 same-day example (no DB) |
 | Backend login identifiers (unit) | `backend/tests/test_identity.py`, 45 tests | **45 pass**: phone and email rules, legacy forms, SMS routing, rate limiter (no DB) |
 | Backend login identifiers (integration) | `backend/tests/integration/test_auth_identity.py`, 41 tests | **41 pass** in-process against the disposable database: routes, 422/429, legacy rows, collisions |
-| Backend photo analysis (unit) | `backend/tests/test_photo_analysis.py`, 26 tests | **26 pass**: image type detection, reply parsing, every outcome, using a fake Anthropic client (no network, no cost) |
-| Backend photo analysis (integration) | `backend/tests/integration/test_photo_analysis_api.py`, 9 tests | **9 pass** in-process against the disposable database (needs `body_analyses`, i.e. the migrations applied); uploads go to a temp dir |
+| Backend photo analysis (unit) | `backend/tests/test_photo_analysis.py`, 29 tests | **29 pass**: image type detection, reply parsing, every outcome, using a fake Anthropic client (no network, no cost). Since 2026-12-28: every provider has an analyzer, and `disabled` neither calls the client nor opens the photos |
+| Backend photo analysis (integration) | `backend/tests/integration/test_photo_analysis_api.py`, 10 tests | **10 pass** in-process against the disposable database (needs `body_analyses`, i.e. the migrations applied); uploads go to a temp dir. Each test sets `PHOTO_ANALYSIS_PROVIDER` itself. Since 2026-12-28: with `disabled` the photos are kept, nothing is sent, and a `disabled` row is stored and found by `?status=disabled` |
 | Backend API error codes | `backend/tests/test_api_errors.py`, 4 tests | **4 pass**: `{detail, code}` shape and headers; plain `HTTPException` and validation errors unchanged |
 | Backend coach cards (2026-11-16) | `backend/tests/test_coach_cards.py`, 11 tests | **11 pass**: every card's code and params, the exact Chinese title/body, sort order, JSON shape, and the full set of codes (no DB) |
 | Backend profile rules (unit, 2026-12-06) | `backend/tests/test_profile_rules.py`, 46 tests | **46 pass**: the minimum age, the birth-year range, nickname cleaning, and the `PATCH /users/me` model (only fields sent, unknown fields including `target_avatar_params`, clearing, every range boundary, enums, `locale`) (no DB) |
@@ -789,7 +796,7 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Backend deleted accounts (integration, 2026-12-27) | `backend/tests/integration/test_deleted_user.py`, 32 tests | **32 pass** in-process against the disposable database: a token for a deleted account gets 401 on each of the 29 authenticated routes (31 of the 32 tests failed before the fix), every authenticated route is in that list, and a non-UUID subject or a token without `Bearer ` gets 401 |
 | Backend supplement plan (unit, 2026-12-10) | `backend/tests/test_supplement_plan.py`, 39 tests | **39 pass**: name cleaning and matching (case, spaces, `casefold`, no label mapping), the limits, and the request models (default days, sorting, boundaries, unknown fields, no clearing) (no DB) |
 | Backend supplement plan (integration, 2026-12-10) | `backend/tests/integration/test_supplement_plan_api.py`, 45 tests | **45 pass** in-process against the disposable database: plan CRUD, duplicates ignoring case and spaces, the limit of 20, another user's id (404), 401/422; `/supplements/today` frozen at 23:30 Monday in New York (Tuesday in UTC): the local weekday, a Sunday-night log not counting, name matching; `supplement_logs` without the reminder columns; the plan's constraints in a database built by the migrations (since 2026-12-27; the upgrade from the old `supplement_logs` is no longer tested, as every database is past it). Mutation checks (UTC date, UTC weekday, exact names, no limit) each fail tests |
-| Flutter | `test/body_analysis_test.dart`, `login_identity_test.dart`, `api_http_test.dart`, `home_provider_error_test.dart`, 44 tests | **44 pass** (2026-12-27). `login_identity_test.dart` (29) also checks the country pinyin keys (format, 德国 `de guo`, 中国 `zhong guo`) and the list order in both languages (德国 before 中国 in Chinese; the 阿 countries in pinyin order; English unchanged) |
+| Flutter | `test/body_analysis_test.dart`, `login_identity_test.dart`, `api_http_test.dart`, `home_provider_error_test.dart`, 46 tests | **46 pass** (2026-12-28: the `disabled` status and its label in both languages, and a distinct label for every status). `login_identity_test.dart` (29) also checks the country pinyin keys (format, 德国 `de guo`, 中国 `zhong guo`) and the list order in both languages (德国 before 中国 in Chinese; the 阿 countries in pinyin order; English unchanged) |
 | Flutter i18n (2026-11-15) | `test/l10n_test.dart` (ARB parity, Chinese-literal check, locale resolution, persistence, runtime switch) and `test/error_text_test.dart` (code → text in both languages, response parsing, fallbacks), 23 tests | **23 pass** |
 | Flutter smoke test (2026-11-15) | `flutter_app/test/widget_test.dart`, 2 tests | **2 pass**: pumps the real app root (`AppSession` since 2026-12-10, before that `MirrorApp` in a `ProviderScope`) and checks a signed-out start shows the login screen, in Chinese and in English. Replaced the counter template, which didn't compile |
 | Flutter stored log values (2026-11-15) | `test/log_values_test.dart`, 16 tests | **16 pass**: exact stored values, backend CHECK/`coach.py` agreement, labels in both languages, and each log sheet saved in English sends the Chinese value. Since 2026-12-22: typed workout names under "Other" match preset sub-types in either language |
@@ -802,8 +809,8 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Flutter supplement plan (2026-12-10) | `test/supplement_plan_test.dart`, 23 tests | **23 pass**: the API model, typed preset names in both languages ("creatine " → 肌酸), the error codes' text, the plan screen in English and Chinese (list, add, edit, delete, duplicate, limit, no day) with no overflow at font scale 2.0, reloading on return to the foreground, and the Me row's count |
 | Flutter today's supplements (2026-12-10) | `test/today_supplements_test.dart`, 22 tests | **22 pass**: the Home prompt (only today's not logged, both languages, hidden and not blocking taps when empty or failed, font scale 2.0), tapping it opens the sheet with that item and saving removes it; the sheet's TODAY · PLANNED section, typed preset names, one entry per name, no reminder controls or fields; the plan screen's LOG |
 | Backend migrations (unit, 2026-12-27) | `backend/tests/test_migrate.py`, 17 tests | **17 pass**: file names, version order, gaps and duplicates, other files ignored, checksums (CRLF reads as LF, any other change counts) (no DB) |
-| Backend migrations (integration, 2026-12-27) | `backend/tests/integration/test_migrations.py`, 21 tests | **21 pass** in throwaway databases next to `3dmirror_test`: `up` builds an empty database and records each file, a second run applies nothing, only new files run, a failing file is rolled back with nothing recorded, an edited applied file and a database ahead of the code are refused (a CRLF copy is not an edit), an untracked database with tables is refused, two runners at once apply each file once, a database built by `up` has `3dmirror_test`'s schema; `baseline` records 0001 without running it and refuses a differing schema (an extra column, a missing constraint), an empty or already tracked database; the startup check passes, refuses pending migrations (naming the file and command, without migrating) and an untracked database, warns when ahead, and the app itself refuses to start on an empty database and starts once migrated |
-| **Backend total** (2026-12-27) | `pytest tests` with the integration environment variables set | **530 pass, 0 fail** (283 unit, 247 integration). The 283 unit tests also pass with `DEV_MODE=false` |
+| Backend migrations (integration, 2026-12-27) | `backend/tests/integration/test_migrations.py`, 22 tests | **22 pass** (since 2026-12-28 also: 0002 accepts `disabled`, still refuses other statuses and values on a `disabled` row) in throwaway databases next to `3dmirror_test`: `up` builds an empty database and records each file, a second run applies nothing, only new files run, a failing file is rolled back with nothing recorded, an edited applied file and a database ahead of the code are refused (a CRLF copy is not an edit), an untracked database with tables is refused, two runners at once apply each file once, a database built by `up` has `3dmirror_test`'s schema; `baseline` records 0001 without running it and refuses a differing schema (an extra column, a missing constraint), an empty or already tracked database; the startup check passes, refuses pending migrations (naming the file and command, without migrating) and an untracked database, warns when ahead, and the app itself refuses to start on an empty database and starts once migrated |
+| **Backend total** (2026-12-28) | `pytest tests` with the integration environment variables set | **546 pass, 0 fail** (297 unit, 249 integration). The 297 unit tests also pass with `DEV_MODE=false` |
 | Flutter exercise and food libraries (2026-12-22) | `test/library_labels_test.dart`, 14 tests; `test/library_screens_test.dart`, 19 tests | **33 pass**: since 2026-12-27 the library's muscle-group chips start at the page margin when they fit and scroll when they don't (§8.2 #33). Also: every entry has a unique English label and its Chinese label is the stored name; search in either language; typed food labels give the Chinese name. On screen (Pixel 8 size): the library and the workout picker in both languages, the diet sheet saving 鸡胸肉 / 香蕉 for English labels and an edited name as typed, the "Other" suggestion (not tapped → 其他 as typed; tapped → 球类 / 乒乓球), no overflow while a sheet opens, and the library Back link fitting beside the centred title at font scale 2.0 in both languages |
 | Flutter log sheets on a phone (2026-12-22) | `test/log_sheets_layout_test.dart`, 32 tests | **32 pass**: the five log sheets at Pixel 8 size in both languages at font scale 1.0 and 2.0, stepped through their states, with no overflow; every workout type chip on screen; the calorie row on one line when it fits (label left, Edit right) and wrapped otherwise; the sleep duration box at full width |
 | Flutter chips (2026-12-27) | `test/mirror_chip_test.dart`, 2 tests | **2 pass**: tapping the gap after a chip's text selects that chip (failed before the fix, §8.2 #29), and tapping the next chip still selects the next one |
@@ -811,7 +818,7 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Flutter release config (2026-12-27) | `test/api_config_test.dart` 6, `test/android_manifest_test.dart` 1, `test/no_print_test.dart` 1 | **8 pass**: only `api_config.dart` reads `API_BASE_URL`; the release rule (https with a host; unset, http, other schemes, no host and garbage refused); no check outside release builds; `INTERNET` in the main manifest; no `print`/`debugPrint` in `lib/`. The Gradle check was verified with real release builds (commit `1b2b0a8`) |
 | Flutter bundled fonts (2026-12-27) | `test/bundled_fonts_test.dart`, 6 tests | **6 pass**: every `MirrorFonts` family declared once with its file at the expected length, each text style's weight equal to its file's weight, `kBarlow` refusing unbundled weights, the four OFL licences present and registered, nothing importing `google_fonts`. On the emulator, the main build (`google_fonts`) and the bundled build were pixel-identical below the status bar on Home, Me, Challenge, Coach and the login screen, in English and Chinese at font scale 1.0 and 2.0 (20 pairs) |
 | Flutter session storage (2026-12-28) | `test/session_store_test.dart`, 4 tests, plus `android_manifest_test.dart` (`allowBackup="false"`) | **5 pass**: signing in writes nothing to SharedPreferences; sign-out clears the token, user id and onboarded marker; a session an older build left in SharedPreferences opens on login; a secure-storage session opens past it. Tests seed sessions with `test/support/fake_session.dart` (`seedSession`), which mocks both stores |
-| **Flutter total** | `flutter test` | **316 pass, 0 fail** (2026-12-28) |
+| **Flutter total** | `flutter test` | **318 pass, 0 fail** (2026-12-28) |
 | iOS/macOS | `RunnerTests.swift` | Xcode template stubs |
 
 **Run backend unit tests:**
