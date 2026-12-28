@@ -27,9 +27,6 @@ class SessionApi {
       headers: await _headers(),
       body: json.encode(s.toJson()),
     );
-    print('CREATE SESSION URL: $_base/sessions');
-    print('CREATE SESSION STATUS: ${r.statusCode}');
-    print('CREATE SESSION BODY: ${r.body}');
     _assert(r);
     return SessionRecord.fromJson(json.decode(r.body) as Map<String, dynamic>);
   }
