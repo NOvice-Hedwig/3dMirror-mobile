@@ -71,8 +71,10 @@ void main() {
 
     expect(find.text('LEGAL & PRIVACY'), findsOneWidget);
     expect(richText('Terms &'), findsOneWidget);
-    expect(find.text('AI predictions are for reference only and are not medical advice'),
+    expect(find.text('Predictions are estimates for reference only, not medical advice'),
         findsOneWidget);
+    expect(find.textContaining('third-party AI service provider'), findsOneWidget);
+    expect(find.textContaining('encrypted'), findsNothing);
     await tester.tap(find.text('I have read and agree to the Terms of Service'));
     await tester.tap(find.text('I have read and agree to the Privacy Policy'));
     await tester.pump();

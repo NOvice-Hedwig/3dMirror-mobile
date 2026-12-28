@@ -801,13 +801,15 @@ class SZh extends S {
   String get onboardingConsentBullet1 => '你的身体数据（身高、体重、三围）将用于生成专属 3D 体型模型';
 
   @override
-  String get onboardingConsentBullet2 => '体型照片将上传至服务器，由 AI 分析体型比例，仅用于建模，不作其他用途';
+  String get onboardingConsentBullet2 =>
+      '体型照片会上传并保存在我们的服务器上，用于生成你的体型模型，并可能由第三方 AI 服务商进行分析，服务商名称见《隐私政策》。';
 
   @override
-  String get onboardingConsentBullet3 => '所有数据经过加密存储，我们不会出售或共享你的个人信息';
+  String get onboardingConsentBullet3 =>
+      '你的数据保存在我们的服务器上，用于提供 3D Mirror 服务。我们不会出售你的个人信息。';
 
   @override
-  String get onboardingConsentBullet4 => 'AI 预测结果仅供参考，不构成医疗建议';
+  String get onboardingConsentBullet4 => '预测结果仅为估算，仅供参考，不构成医疗建议';
 
   @override
   String get onboardingAcceptTerms => '我已阅读并同意《服务条款》';

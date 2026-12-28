@@ -806,15 +806,15 @@ class SEn extends S {
 
   @override
   String get onboardingConsentBullet2 =>
-      'Body photos are uploaded to our server, where AI analyzes your proportions. They are used only for modeling, nothing else';
+      'Body photos are uploaded to and stored on our servers to build your body model. They may be analysed by a third-party AI service provider, named in the Privacy Policy.';
 
   @override
   String get onboardingConsentBullet3 =>
-      'All data is stored encrypted. We never sell or share your personal information';
+      'Your data is stored on our servers and used to provide 3D Mirror. We do not sell your personal data.';
 
   @override
   String get onboardingConsentBullet4 =>
-      'AI predictions are for reference only and are not medical advice';
+      'Predictions are estimates for reference only, not medical advice';
 
   @override
   String get onboardingAcceptTerms =>
