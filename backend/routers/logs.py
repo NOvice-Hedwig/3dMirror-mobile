@@ -2,20 +2,13 @@ import uuid
 import datetime as dt
 from typing import Optional
 from zoneinfo import ZoneInfo
-from fastapi import APIRouter, Depends, HTTPException, Header, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import AwareDatetime, BaseModel
 from database import Database
-from auth.service import decode_jwt
+from auth.router import current_user
 import clock
 
 router = APIRouter()
-
-
-def _uid(authorization: str) -> str:
-    try:
-        return decode_jwt(authorization.removeprefix("Bearer "))["sub"]
-    except Exception:
-        raise HTTPException(401, "Invalid token")
 
 
 # ── Pydantic schemas ──────────────────────────────────────────────────────────
@@ -72,8 +65,7 @@ class MeasurementPayload(BaseModel):
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.post("/workout", status_code=201)
-async def log_workout(body: WorkoutPayload, authorization: str = Header(...)):
-    uid = _uid(authorization)
+async def log_workout(body: WorkoutPayload, uid: str = Depends(current_user)):
     pool = Database.pool()
     wid = str(uuid.uuid4())
     await pool.execute(
@@ -90,8 +82,7 @@ async def log_workout(body: WorkoutPayload, authorization: str = Header(...)):
 
 
 @router.post("/diet", status_code=201)
-async def log_diet(body: DietPayload, authorization: str = Header(...)):
-    uid = _uid(authorization)
+async def log_diet(body: DietPayload, uid: str = Depends(current_user)):
     pool = Database.pool()
     row_id = str(uuid.uuid4())
     await pool.execute(
@@ -110,8 +101,7 @@ async def log_diet(body: DietPayload, authorization: str = Header(...)):
 
 @router.post("/sleep", status_code=201)
 async def log_sleep(body: SleepPayload, response: Response,
-                    authorization: str = Header(...)):
-    uid = _uid(authorization)
+                    uid: str = Depends(current_user)):
     pool = Database.pool()
     row = await pool.fetchrow(
         """INSERT INTO sleep_logs (id, user_id, date, bedtime, wake_time, quality, source)
@@ -132,9 +122,8 @@ async def log_sleep(body: SleepPayload, response: Response,
 
 @router.post("/period", status_code=201)
 async def log_period(body: PeriodPayload, response: Response,
-                     authorization: str = Header(...),
+                     uid: str = Depends(current_user),
                      tz: ZoneInfo = Depends(clock.user_timezone)):
-    uid = _uid(authorization)
     pool = Database.pool()
     row = await pool.fetchrow(
         """INSERT INTO period_logs (id, user_id, date, phase, symptoms, intensity)
@@ -153,8 +142,7 @@ async def log_period(body: PeriodPayload, response: Response,
 
 
 @router.post("/supplements", status_code=201)
-async def log_supplements(body: list[SupplementPayload], authorization: str = Header(...)):
-    uid = _uid(authorization)
+async def log_supplements(body: list[SupplementPayload], uid: str = Depends(current_user)):
     pool = Database.pool()
     logged_at = clock.now_utc()
     rows = [
@@ -170,9 +158,8 @@ async def log_supplements(body: list[SupplementPayload], authorization: str = He
 
 
 @router.put("/measurements", status_code=200)
-async def update_measurements(body: MeasurementPayload, authorization: str = Header(...),
+async def update_measurements(body: MeasurementPayload, uid: str = Depends(current_user),
                               tz: ZoneInfo = Depends(clock.user_timezone)):
-    uid = _uid(authorization)
     pool = Database.pool()
     day = body.date or clock.local_today(tz)
     snap_id = str(uuid.uuid4())
@@ -188,9 +175,8 @@ async def update_measurements(body: MeasurementPayload, authorization: str = Hea
 
 
 @router.get("/today-stats")
-async def today_stats(authorization: str = Header(...),
+async def today_stats(uid: str = Depends(current_user),
                       tz: ZoneInfo = Depends(clock.user_timezone)):
-    uid = _uid(authorization)
     pool = Database.pool()
     today = clock.local_today(tz)
 

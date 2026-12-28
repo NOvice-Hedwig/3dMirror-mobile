@@ -57,12 +57,17 @@ class AuthOut(BaseModel):
 # ── Dependency ────────────────────────────────────────────────────────────────
 
 async def current_user(authorization: str = Header(...)) -> str:
+    """The signed-in user's id, for every authenticated route. 401 (the app then signs
+    out) when the token is missing, invalid or expired, or its account no longer exists."""
     if not authorization.startswith("Bearer "):
         raise HTTPException(401, "Missing Bearer token")
     try:
-        return decode_jwt(authorization.removeprefix("Bearer "))["sub"]
+        uid = uuid.UUID(decode_jwt(authorization.removeprefix("Bearer "))["sub"])
     except Exception:
         raise HTTPException(401, "Invalid or expired token")
+    if not await Database.pool().fetchval("SELECT 1 FROM users WHERE id = $1", uid):
+        raise HTTPException(401, "Account no longer exists")
+    return str(uid)
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

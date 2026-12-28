@@ -2,22 +2,15 @@ from datetime import date
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from auth.service import decode_jwt
+from auth.router import current_user
 from database import Database
 import clock
 from api_errors import ApiError
 
 router = APIRouter()
-
-
-def _uid(authorization: str) -> str:
-    try:
-        return decode_jwt(authorization.removeprefix("Bearer "))["sub"]
-    except Exception:
-        raise HTTPException(401, "Invalid token")
 
 
 # ── Pydantic models ───────────────────────────────────────────────────────────
@@ -59,8 +52,7 @@ def _pct_single(start: Optional[float], current: Optional[float],
 # ── POST /challenge/goal ──────────────────────────────────────────────────────
 
 @router.post("/goal")
-async def set_goal(body: ChallengeGoal, authorization: str = Header(...)):
-    uid  = _uid(authorization)
+async def set_goal(body: ChallengeGoal, uid: str = Depends(current_user)):
     pool = Database.pool()
     # The baseline day is the client's local start_date, not the database's CURRENT_DATE.
     await pool.execute(
@@ -76,9 +68,8 @@ async def set_goal(body: ChallengeGoal, authorization: str = Header(...)):
 # ── GET /challenge/progress ───────────────────────────────────────────────────
 
 @router.get("/progress", response_model=ChallengeProgress)
-async def get_progress(authorization: str = Header(...),
+async def get_progress(uid: str = Depends(current_user),
                        tz: ZoneInfo = Depends(clock.user_timezone)):
-    uid  = _uid(authorization)
     pool = Database.pool()
 
     # 1. Read saved goal
@@ -157,8 +148,7 @@ async def get_progress(authorization: str = Header(...),
 # ── DELETE /challenge/goal ────────────────────────────────────────────────────
 
 @router.delete("/goal")
-async def abandon_goal(authorization: str = Header(...)):
-    uid  = _uid(authorization)
+async def abandon_goal(uid: str = Depends(current_user)):
     pool = Database.pool()
     await pool.execute(
         "UPDATE users SET challenge_goal = NULL, challenge_start_date = NULL"

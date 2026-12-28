@@ -19,12 +19,12 @@ from datetime import date, timedelta
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 import clock
 from api_errors import ApiError
-from auth.service import decode_jwt
+from auth.router import current_user
 from database import Database
 
 router = APIRouter()
@@ -161,18 +161,10 @@ def predict_metrics(rows, tz: ZoneInfo, weeks: int, today: date) -> PredictedMet
     )
 
 
-def _uid(authorization: str) -> str:
-    try:
-        return decode_jwt(authorization.removeprefix("Bearer "))["sub"]
-    except Exception:
-        raise HTTPException(401, "Invalid token")
-
-
 @router.get("", response_model=PredictedMetrics)
 async def get_predict(weeks: int = Query(4, ge=MIN_WEEKS, le=MAX_WEEKS),
-                      authorization: str = Header(...),
+                      uid: str = Depends(current_user),
                       tz: ZoneInfo = Depends(clock.user_timezone)):
-    uid = _uid(authorization)
     # One extra day covers every timezone offset; predict_metrics filters by local date.
     rows = await Database.pool().fetch(
         """SELECT body_data, created_at FROM sessions

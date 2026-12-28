@@ -1,19 +1,12 @@
 from datetime import timedelta
 from zoneinfo import ZoneInfo
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from database import Database
-from auth.service import decode_jwt
+from auth.router import current_user
 import clock
 
 router = APIRouter()
-
-
-def _uid(authorization: str) -> str:
-    try:
-        return decode_jwt(authorization.removeprefix("Bearer "))["sub"]
-    except Exception:
-        raise HTTPException(401, "Invalid token")
 
 
 class TargetAvatarParams(BaseModel):
@@ -135,9 +128,8 @@ def suggestion_cards(rows, tz: ZoneInfo) -> list[SuggestionCard]:
 
 
 @router.get("/suggestions", response_model=CoachSuggestionsResponse)
-async def get_suggestions(authorization: str = Header(...),
+async def get_suggestions(uid: str = Depends(current_user),
                           tz: ZoneInfo = Depends(clock.user_timezone)):
-    uid  = _uid(authorization)
     pool = Database.pool()
     rows = await pool.fetch(
         "SELECT body_data, activity_data, created_at"
@@ -157,9 +149,8 @@ async def get_suggestions(authorization: str = Header(...),
 @router.put("/target")
 async def put_target(
     body: TargetAvatarParams,
-    authorization: str = Header(...),
+    uid: str = Depends(current_user),
 ):
-    uid  = _uid(authorization)
     pool = Database.pool()
     await pool.execute(
         "UPDATE users SET target_avatar_params = $2 WHERE id = $1",

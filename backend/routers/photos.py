@@ -9,10 +9,10 @@ Photo routes:
 import uuid
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Header, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 
 from database import Database
-from auth.service import decode_jwt
+from auth.router import current_user
 from schemas import BodyAnalysisOut
 from services import photo_service, llm_service
 
@@ -23,16 +23,9 @@ _ALLOWED_MIME   = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 _MAX_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB per photo
 
 
-def _uid(authorization: str) -> str:
-    try:
-        return decode_jwt(authorization.removeprefix("Bearer "))["sub"]
-    except Exception:
-        raise HTTPException(401, "Invalid token")
-
-
 @router.post("/upload")
 async def upload_photos(
-    authorization: str = Header(...),
+    uid: str = Depends(current_user),
     front: Optional[UploadFile] = File(None),
     side:  Optional[UploadFile] = File(None),
     back:  Optional[UploadFile] = File(None),
@@ -41,7 +34,6 @@ async def upload_photos(
     Accept up to three photos keyed by angle name.
     Returns list of created photo_ids.
     """
-    uid  = _uid(authorization)
     pool = Database.pool()
 
     uploads = [f for f in [("front", front), ("side", side), ("back", back)] if f[1]]
@@ -69,7 +61,7 @@ async def upload_photos(
 
 @router.post("/analyze", response_model=BodyAnalysisOut)
 async def analyze_photos(
-    authorization: str = Header(...),
+    uid: str = Depends(current_user),
     photo_ids: list[str] = Form(...),
 ):
     """
@@ -77,7 +69,6 @@ async def analyze_photos(
     Analysis failures don't raise: they are stored and returned with status 'failed' or
     'unavailable' (HTTP 200), so the app can show them and retry later.
     """
-    uid  = _uid(authorization)
     pool = Database.pool()
     try:
         ids = [str(uuid.UUID(p)) for p in photo_ids]
@@ -99,10 +90,9 @@ async def analyze_photos(
 
 @router.get("/analysis/latest", response_model=BodyAnalysisOut)
 async def latest_analysis(
-    authorization: str = Header(...),
+    uid: str = Depends(current_user),
     status: Optional[Literal["ok", "unavailable", "failed"]] = None,
 ):
-    uid  = _uid(authorization)
     found = await photo_service.get_latest_analysis(Database.pool(), user_id=uid, status=status)
     if found is None:
         raise HTTPException(404, "尚无体型分析结果")
@@ -111,10 +101,9 @@ async def latest_analysis(
 
 @router.get("")
 async def list_photos(
-    authorization: str = Header(...),
+    uid: str = Depends(current_user),
     session_id: Optional[str] = None,
 ):
-    uid  = _uid(authorization)
     pool = Database.pool()
     photos = await photo_service.get_user_photos(pool, user_id=uid, session_id=session_id)
 
