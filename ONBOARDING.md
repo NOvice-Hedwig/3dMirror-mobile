@@ -145,6 +145,8 @@ pip install -r requirements.txt
 cp .env.example .env                                   # then set JWT_SECRET; set DEV_MODE=true for local
 ```
 
+> **Existing `backend/.env` files (since 2026-12-27):** the backend refuses to start without `APP_ENV` (no default). Add `APP_ENV=development` to a local `.env` made before then. `.env.example` already has it.
+
 > Older local checkouts may contain stray virtualenvs at `backend/fastapi/` and `backend/venv/`. They're gitignored and not part of the repo; build your own as above.
 
 **Database (versioned migrations, since 2026-12-27).** The schema is built by numbered SQL files in [backend/migrations/](backend/migrations/), applied by [migrate.py](backend/migrate.py), which records each file in the `schema_migrations` table:
@@ -171,17 +173,19 @@ uvicorn main:app --reload --port 8000     # Swagger at http://localhost:8000/doc
 
 There's also a VS Code compound launch, "Full stack", in [3dmirror.code-workspace](3dmirror.code-workspace). Its `python.defaultInterpreterPath` is the POSIX `./backend/venv/bin/python`; on Windows, change it to `Scripts\python.exe`.
 
-**Docker Compose** (`docker compose up --build`). A one-shot `migrate` service runs `python -m migrate up` once the database is healthy, and the api starts only after it succeeds. A compose database created before 2026-12-27 needs `docker compose run --rm migrate python -m migrate baseline` once; until then `migrate` refuses and the api doesn't start. Compose recreates the `db` container the first time, because its `init.sql` mount was removed; the data stays in the `pgdata` volume. The api container uses `--reload`, bind-mounts `./backend`, and loads your local `backend/.env` (so `DEV_MODE` is whatever you set there). There's no `.dockerignore`, so any local venvs and `uploads/` get copied into the image.
+**Docker Compose** (`docker compose up --build`). A one-shot `migrate` service runs `python -m migrate up` once the database is healthy, and the api starts only after it succeeds. A compose database created before 2026-12-27 needs `docker compose run --rm migrate python -m migrate baseline` once; until then `migrate` refuses and the api doesn't start. Compose recreates the `db` container the first time, because its `init.sql` mount was removed; the data stays in the `pgdata` volume. The api container uses `--reload`, bind-mounts `./backend`, and loads your local `backend/.env` (so `DEV_MODE` is whatever you set there); compose sets `APP_ENV: development` for it. There's no `.dockerignore`, so any local venvs and `uploads/` get copied into the image.
 
 ### 2.2 Environment variables (backend)
 
-All of these except `AUTH_SEND_LIMIT_IP_PER_MINUTE` / `AUTH_SEND_LIMIT_IP_PER_HOUR` are listed in [backend/.env.example](backend/.env.example).
+All of these are listed in [backend/.env.example](backend/.env.example); `tests/test_env_example.py` fails if the backend reads a variable that isn't there. [backend/config.py](backend/config.py) checks the settings at startup and refuses to start, listing every problem, when one is missing or unsafe.
 
 | Var | Default in code | Required | Notes |
 |---|---|---|---|
+| `APP_ENV` | none | yes | `development` or `production` (since 2026-12-27). Production refuses `DEV_MODE` on, a weak `JWT_SECRET` and `CORS_ORIGINS=*` |
 | `DATABASE_URL` | `postgresql://mirror:mirror@localhost/mirror_db` | yes | Compose overrides with host `db` |
-| `JWT_SECRET` | `dev-secret-change-in-prod` | yes | HS256, 90-day tokens, no revocation |
-| `DEV_MODE` | off | dev only | `true/1/yes` means no SMS or email is sent and **every** OTP is `123456` |
+| `JWT_SECRET` | none (since 2026-12-27) | yes | HS256, 90-day tokens, no revocation. In production at least 32 characters and not the `.env.example` placeholder |
+| `DEV_MODE` | off | dev only | `true/1/yes` means no SMS or email is sent and **every** OTP is `123456`. Refused in production |
+| `CORS_ORIGINS` | empty | optional | Comma-separated browser origins. Empty means no CORS middleware (the mobile app doesn't need it); `*` is refused in production |
 | `ALIYUN_ACCESS_KEY_ID`, `ALIYUN_ACCESS_KEY_SEC`, `ALIYUN_SMS_SIGN`, `ALIYUN_SMS_TEMPLATE` | empty / `3D Mirror` / `SMS_000000` | CN phone login | |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | empty | intl phone login | |
 | `SENDGRID_API_KEY`, `EMAIL_FROM` | empty / `noreply@3dmirror.app` | email login | |
@@ -229,7 +233,8 @@ git ls-files --eol | grep w/crlf          # should print nothing
 3dmirror_full/                     ← git root (remote: NOvice-Hedwig/3dMirror-mobile)
 ├── .gitignore                     Secrets, venvs, caches, build output, uploads/, dumps, local tool settings
 ├── backend/
-│   ├── main.py                    App factory: lifespan opens the DB pool, CORS *, mounts routers
+│   ├── main.py                    App factory: settings check, lifespan opens the DB pool, CORS_ORIGINS, mounts routers, /health
+│   ├── config.py                  Settings from the environment (APP_ENV, JWT_SECRET, DEV_MODE, CORS_ORIGINS); refuses unsafe ones
 │   ├── database.py                Database class: global asyncpg pool with JSON/JSONB codecs
 │   ├── clock.py                   now_utc(), X-Timezone dependency, local_today(): the only time source
 │   ├── schemas.py                 Pydantic models for sessions and photos
@@ -237,7 +242,7 @@ git ls-files --eol | grep w/crlf          # should print nothing
 │   │   ├── identity.py            Phone (E.164, mobile only) and email normalization + legacy-number forms
 │   │   ├── rate_limit.py          In-memory limits on sending codes (per destination and per IP)
 │   │   ├── service.py             OTP store (in-memory), SMS routing (Aliyun CN / Twilio), email, Apple, JWT
-│   │   └── router.py              /auth/* + `current_user` dependency (used by /auth/me and /sessions)
+│   │   └── router.py              /auth/* + `current_user` dependency (every authenticated route)
 │   ├── routers/                   One file per resource; SQL inline in handlers
 │   │   ├── users.py  sessions.py  photos.py  logs.py  predict.py  coach.py  challenge.py
 │   ├── services/
@@ -285,7 +290,7 @@ git ls-files --eol | grep w/crlf          # should print nothing
 - Only photos go through a service layer. Every other router mixes validation, business rules (prediction maths, challenge progress, coach heuristics) and SQL in the handler.
 - JSON/JSONB columns are converted once, by codecs registered on every pooled connection in `database.py`. Routers pass and receive plain dicts and lists; **never** call `json.dumps`/`json.loads` on DB values.
 - Time comes only from `clock.py` (see §6, "Time rule"). Never use `datetime.utcnow()`, naive `datetime.now()`, `date.today()` or SQL `CURRENT_DATE` in request handling.
-- Auth: `sessions.py` uses `Depends(current_user)`. The other routers still define their own `_uid(authorization)` helper, so on those endpoints a bad token plus an invalid body returns 422 rather than 401.
+- Auth: every authenticated route uses `Depends(current_user)` (since 2026-12-27; five routers had their own `_uid` helper). It checks the token and that the account still exists, before the body, so a bad token with a bad body returns 401.
 - No ORM, no migrations tool (Alembic etc.), no repository layer.
 
 **Flutter: feature-first folders with a thin service layer.**
@@ -368,7 +373,7 @@ Workout data lives in **two places**: `sessions.activity_data` (Input screen) an
 
 ### 5.2 HTTP API
 
-All endpoints except `/health` and `/auth/*/send|verify|apple` need `Authorization: Bearer <jwt>`. Errors use FastAPI's `{"detail": ...}`, and some messages are in Chinese. Errors meant for the user also carry a stable **`code`**, e.g. `{"detail": "邮箱格式不正确", "code": "email_invalid"}`. The app translates the code and falls back to `detail` (codes listed in §6 "i18n").
+All endpoints except `/health` and `/auth/*/send|verify|apple` need `Authorization: Bearer <jwt>`, and return 401 when it is missing, invalid or expired, or its account no longer exists (since 2026-12-27). Errors use FastAPI's `{"detail": ...}`, and some messages are in Chinese. Errors meant for the user also carry a stable **`code`**, e.g. `{"detail": "邮箱格式不正确", "code": "email_invalid"}`. The app translates the code and falls back to `detail` (codes listed in §6 "i18n").
 
 The app sends **`X-Timezone: <IANA name>`** (e.g. `America/New_York`) on every request. It is **required (422 if missing or unknown)** on every endpoint that decides a calendar date: `/logs/period`, `/logs/measurements`, `/logs/today-stats`, `/challenge/progress`, `/coach/suggestions`, `/predict`, `/supplements/today` and `PATCH /users/me` (the birth-year range uses the local year). Other endpoints ignore it.
 
@@ -379,12 +384,12 @@ Formats:
 
 | Method & path | Body / query | Response |
 |---|---|---|
-| `GET /health` | — | `{status, version}` |
+| `GET /health` | — | `{status, version}`; 503 `{"status": "unavailable"}` when the database doesn't answer `SELECT 1` within 2 s (since 2026-12-27) |
 | `POST /auth/phone/send` | `{phone}` with country code, e.g. `+86 138…` | `{message}`; 422 `{detail, code}` bad number; 429 `{detail, code}` + `Retry-After` when rate-limited |
-| `POST /auth/phone/verify` | `{phone, code(6)}` | `AuthOut {user_id, token, is_new_user}`; 422 bad number |
+| `POST /auth/phone/verify` | `{phone, code(6)}` | `AuthOut {user_id, token, is_new_user}`; 422 bad number; 400 `code_invalid`; 429 `code_attempts_exceeded` on the 5th wrong code |
 | `POST /auth/email/send` | `{email}` | `{message}`; 422 bad email; 429 when rate-limited |
-| `POST /auth/email/verify` | `{email, code(6)}` | `AuthOut`; 422 bad email |
-| `POST /auth/apple` | `{identity_token, full_name?}` | `AuthOut`. `full_name` fills an empty `display_name` (new or existing account), never overwrites one |
+| `POST /auth/email/verify` | `{email, code(6)}` | `AuthOut`; 422 bad email; 400 / 429 as for phone |
+| `POST /auth/apple` | `{identity_token, full_name?}` | `AuthOut`. `full_name` fills an empty `display_name` (new or existing account), never overwrites one. An email already used by another account is not stored or linked (§6) |
 | `GET /auth/me` | — | `{id, phone, email, display_name, created_at}` |
 | `GET /users/me` | — | the above plus `locale, gender, height_cm, birth_year, goal, start_weight_kg, onboarded, target_avatar_params` (overlaps `/auth/me`) |
 | `PATCH /users/me` | `X-Timezone`; any of `display_name, gender, height_cm, birth_year, goal, start_weight_kg, locale` | The profile, as `GET`. Only the fields sent change; others are 422. Ranges in §6 "Profile and onboarding"; 422 `birth_year_out_of_range` |
@@ -443,7 +448,7 @@ Riverpod API styles are mixed: legacy `StateNotifier`, `Notifier`, `AsyncNotifie
 
 ### Backend configuration
 
-Environment variables only (§2.2), read at **import time** as module globals in `auth/service.py`, `llm_service.py` and `photo_service.py`. `load_dotenv()` runs at the top of `main.py`, before those imports. There is no settings object, no per-environment config and no logging configuration.
+Environment variables only (§2.2). `load_dotenv()` runs at the top of `main.py`. Since 2026-12-27, `config.settings()` (called when `main.py` is imported) reads and checks `APP_ENV`, `JWT_SECRET`, `DEV_MODE` and `CORS_ORIGINS` and raises `ConfigError` listing every problem; `APP_ENV=production` adds the production checks. The other variables are still read at import time as module globals in `auth/service.py`, `auth/rate_limit.py`, `llm_service.py` and `photo_service.py`. There is no logging configuration.
 
 ### Login identifiers and send limits (since 2026-10-27)
 
@@ -462,6 +467,9 @@ Environment variables only (§2.2), read at **import time** as module globals in
   - `email_empty`: 请输入邮箱 (enter an email)
   - `email_invalid`: 邮箱格式不正确 (invalid email format)
 - **SMS routing:** China goes to Aliyun with the national number; every other country goes to Twilio in E.164.
+- **Verifying codes (since 2026-12-27):** codes come from `secrets`. Each code allows 5 wrong tries: tries 1–4 return 400 `code_invalid`; the 5th voids the code and returns 429 `code_attempts_exceeded` (验证码错误次数过多，请重新获取), after which even the right code fails until a new one is sent. Sending a new code resets the count. The comparison is constant-time.
+- **Provider failures (since 2026-12-27):** the response carries only `sms_send_failed` "SMS could not be sent" or `email_send_failed` "Email could not be sent" (500), and `apple_token_invalid` "Apple sign-in failed" (400). Provider error text can repeat the number or address, so it is never returned or logged: the log has the masked destination (`+861*******00`, `ja***@example.com`) and only the provider's HTTP status and error code (`ProviderError` in `auth/service.py`), or the exception type.
+- **Apple email (since 2026-12-27):** if the email in a new Apple account's token already belongs to another account (e.g. an email login), the Apple account is created without an email, the accounts are not linked, and a warning with the email masked is logged.
 - **Legacy numbers:** older builds stored whatever was typed (`13800138000`, `8613800138000`, `+86 138 0013 8000`).
   - Login matches stored values by digits: country code + national number for any country, and the bare national number **for China only**, since old input without a code was always China.
   - A matched legacy row is rewritten to E.164 on login.
@@ -500,7 +508,7 @@ Environment variables only (§2.2), read at **import time** as module globals in
   - Codes are API contract: add new ones, never rename or reuse one.
   - Current codes:
     - `phone_empty`, `phone_needs_country_code`, `phone_invalid`, `phone_not_mobile`, `email_empty`, `email_invalid` (422)
-    - `rate_limited` (429)
+    - `rate_limited` (429), `code_attempts_exceeded` (429, `/auth/*/verify`; since 2026-12-27)
     - `code_invalid`, `apple_token_invalid` (400)
     - `predict_not_enough_data` (400, `GET /predict` without weight on 2 local days at least 7 days apart in the last 90 days; the app shows its own "not enough data" state)
     - `challenge_not_set` (404, `GET /challenge/progress` with no goal; the app shows the setup view, not the text)
@@ -509,7 +517,7 @@ Environment variables only (§2.2), read at **import time** as module globals in
     - `sms_send_failed`, `email_send_failed` (500)
     - `user_not_found` (404, `/auth/me` and `/users/me`; not shown by the app)
   - Errors still without a code, none shown to users as text:
-    - 401s (`Invalid token`, `Missing Bearer token`, `Invalid or expired token`): `ApiHttp` ends the session and the app shows its translated session-expired snackbar;
+    - 401s (`Missing Bearer token`, `Invalid or expired token`, `Account no longer exists`): `ApiHttp` ends the session and the app shows its translated session-expired snackbar;
     - the `X-Timezone` 422s in `clock.py` (the app always sends the header);
     - `Session not found` (English), and FastAPI's validation 422s for `PATCH /users/me` (the app's pickers stay inside the ranges; the nickname field is limited to 30);
     - the photo upload checks (400/413/415, English), and the photo lookups `照片编号格式不正确` (422), `未找到对应的照片` and `尚无体型分析结果` (404), which `PhotoApi` turns into technical exceptions.
@@ -764,7 +772,8 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 
 | Suite | Location | Status (run 2026-10-12) |
 |---|---|---|
-| Backend unit | `backend/tests/test_auth.py`, 5 tests | **5 pass** with `DEV_MODE=true` and with `DEV_MODE=false` (since 2026-12-27, §8.2 #5). The send tests patch `auth.router.send_*_otp` and check the send was awaited with the normalized phone or email |
+| Backend unit | `backend/tests/test_auth.py`, 8 tests | **8 pass** with `DEV_MODE=true` and with `DEV_MODE=false` (since 2026-12-27, §8.2 #5). The send tests patch `auth.router.send_*_otp` and check the send was awaited with the normalized phone or email. Since 2026-12-27 also `/health`: 200 with the fake pool, 503 when the pool isn't connected, the query fails or it hangs |
+| Backend release blockers (unit, 2026-12-27) | `test_config.py` 35, `test_otp.py` 11, `test_provider_errors.py` 9, `test_apple_email_race.py` 2, `test_env_example.py` 2 | **59 pass**: the startup settings check (missing or unknown `APP_ENV`, missing `JWT_SECRET`, and each production refusal, all listed at once); 5 wrong codes void a code (endpoint sequence 4×400, 429, then the right code 400) and a new code resets the count; provider failures with the number or address in their error text return and log none of it; an Apple email taken between the check and the insert; every variable the backend reads is in `.env.example` |
 | Backend integration | `backend/tests/integration/test_api_integration.py`, 43 tests | **43 pass** against a live server and a disposable Postgres database (2026-11-16: checks for `predict_not_enough_data`, `challenge_not_set`, and code + params on coach cards). 2026-12-10: the 5 supplement-reminder tests were removed with the reminder fields |
 | Backend timezone rules | `backend/tests/integration/test_timezone_rules.py`, 17 tests | **17 pass** (2026-12-05) in-process with a frozen clock against the same disposable database. The 7 predict tests cover: same local day → 400, local vs UTC day, a 2-day trend, and 422 without `X-Timezone` or with `weeks` out of range. Before the fix (at `a62d365`), the same-day test failed with 200 and 13.1 kg, reproducing §8.2 #18 |
 | Backend predict (unit) | `backend/tests/test_predict.py`, 28 tests | **28 pass** (2026-12-05): local-day grouping, the 7-day/90-day rules, outliers at either end, caps, output ranges, null metrics, a 20-day-old baseline and horizon, confidence, and the §8.2 #18 same-day example (no DB) |
@@ -775,7 +784,8 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Backend API error codes | `backend/tests/test_api_errors.py`, 4 tests | **4 pass**: `{detail, code}` shape and headers; plain `HTTPException` and validation errors unchanged |
 | Backend coach cards (2026-11-16) | `backend/tests/test_coach_cards.py`, 11 tests | **11 pass**: every card's code and params, the exact Chinese title/body, sort order, JSON shape, and the full set of codes (no DB) |
 | Backend profile rules (unit, 2026-12-06) | `backend/tests/test_profile_rules.py`, 46 tests | **46 pass**: the minimum age, the birth-year range, nickname cleaning, and the `PATCH /users/me` model (only fields sent, unknown fields including `target_avatar_params`, clearing, every range boundary, enums, `locale`) (no DB) |
-| Backend profile and onboarding (integration, 2026-12-06) | `backend/tests/integration/test_user_profile.py`, 37 tests | **37 pass** in-process against the disposable database: `GET`/`PATCH /users/me` (including saving `locale` and rejecting other values without saving), the birth-year range in the local year (frozen at 23:30 on 31 Dec in New York), `POST /users/me/onboarding` (incomplete profile, terms, first timestamps kept, per account), and Apple sign-in filling an empty name for new and existing accounts without overwriting one (Apple's token check replaced) |
+| Backend profile and onboarding (integration, 2026-12-06) | `backend/tests/integration/test_user_profile.py`, 39 tests | **39 pass** in-process against the disposable database: `GET`/`PATCH /users/me` (including saving `locale` and rejecting other values without saving), the birth-year range in the local year (frozen at 23:30 on 31 Dec in New York), `POST /users/me/onboarding` (incomplete profile, terms, first timestamps kept, per account), and Apple sign-in filling an empty name for new and existing accounts without overwriting one (Apple's token check replaced). Since 2026-12-27: an Apple email already used by an email account is not stored or linked (a 500 before), a free one is stored |
+| Backend deleted accounts (integration, 2026-12-27) | `backend/tests/integration/test_deleted_user.py`, 32 tests | **32 pass** in-process against the disposable database: a token for a deleted account gets 401 on each of the 29 authenticated routes (31 of the 32 tests failed before the fix), every authenticated route is in that list, and a non-UUID subject or a token without `Bearer ` gets 401 |
 | Backend supplement plan (unit, 2026-12-10) | `backend/tests/test_supplement_plan.py`, 39 tests | **39 pass**: name cleaning and matching (case, spaces, `casefold`, no label mapping), the limits, and the request models (default days, sorting, boundaries, unknown fields, no clearing) (no DB) |
 | Backend supplement plan (integration, 2026-12-10) | `backend/tests/integration/test_supplement_plan_api.py`, 45 tests | **45 pass** in-process against the disposable database: plan CRUD, duplicates ignoring case and spaces, the limit of 20, another user's id (404), 401/422; `/supplements/today` frozen at 23:30 Monday in New York (Tuesday in UTC): the local weekday, a Sunday-night log not counting, name matching; `supplement_logs` without the reminder columns; the plan's constraints in a database built by the migrations (since 2026-12-27; the upgrade from the old `supplement_logs` is no longer tested, as every database is past it). Mutation checks (UTC date, UTC weekday, exact names, no limit) each fail tests |
 | Flutter | `test/body_analysis_test.dart`, `login_identity_test.dart`, `api_http_test.dart`, `home_provider_error_test.dart`, 44 tests | **44 pass** (2026-12-27). `login_identity_test.dart` (29) also checks the country pinyin keys (format, 德国 `de guo`, 中国 `zhong guo`) and the list order in both languages (德国 before 中国 in Chinese; the 阿 countries in pinyin order; English unchanged) |
@@ -792,7 +802,7 @@ In-app reminders, not notifications: when the user opens the app, Home shows whi
 | Flutter today's supplements (2026-12-10) | `test/today_supplements_test.dart`, 22 tests | **22 pass**: the Home prompt (only today's not logged, both languages, hidden and not blocking taps when empty or failed, font scale 2.0), tapping it opens the sheet with that item and saving removes it; the sheet's TODAY · PLANNED section, typed preset names, one entry per name, no reminder controls or fields; the plan screen's LOG |
 | Backend migrations (unit, 2026-12-27) | `backend/tests/test_migrate.py`, 17 tests | **17 pass**: file names, version order, gaps and duplicates, other files ignored, checksums (CRLF reads as LF, any other change counts) (no DB) |
 | Backend migrations (integration, 2026-12-27) | `backend/tests/integration/test_migrations.py`, 21 tests | **21 pass** in throwaway databases next to `3dmirror_test`: `up` builds an empty database and records each file, a second run applies nothing, only new files run, a failing file is rolled back with nothing recorded, an edited applied file and a database ahead of the code are refused (a CRLF copy is not an edit), an untracked database with tables is refused, two runners at once apply each file once, a database built by `up` has `3dmirror_test`'s schema; `baseline` records 0001 without running it and refuses a differing schema (an extra column, a missing constraint), an empty or already tracked database; the startup check passes, refuses pending migrations (naming the file and command, without migrating) and an untracked database, warns when ahead, and the app itself refuses to start on an empty database and starts once migrated |
-| **Backend total** (2026-12-27) | `pytest tests` with the integration environment variables set | **434 pass, 0 fail** (221 unit, 213 integration). The 221 unit tests also pass with `DEV_MODE=false` |
+| **Backend total** (2026-12-27) | `pytest tests` with the integration environment variables set | **530 pass, 0 fail** (283 unit, 247 integration). The 283 unit tests also pass with `DEV_MODE=false` |
 | Flutter exercise and food libraries (2026-12-22) | `test/library_labels_test.dart`, 14 tests; `test/library_screens_test.dart`, 19 tests | **33 pass**: since 2026-12-27 the library's muscle-group chips start at the page margin when they fit and scroll when they don't (§8.2 #33). Also: every entry has a unique English label and its Chinese label is the stored name; search in either language; typed food labels give the Chinese name. On screen (Pixel 8 size): the library and the workout picker in both languages, the diet sheet saving 鸡胸肉 / 香蕉 for English labels and an edited name as typed, the "Other" suggestion (not tapped → 其他 as typed; tapped → 球类 / 乒乓球), no overflow while a sheet opens, and the library Back link fitting beside the centred title at font scale 2.0 in both languages |
 | Flutter log sheets on a phone (2026-12-22) | `test/log_sheets_layout_test.dart`, 32 tests | **32 pass**: the five log sheets at Pixel 8 size in both languages at font scale 1.0 and 2.0, stepped through their states, with no overflow; every workout type chip on screen; the calorie row on one line when it fits (label left, Edit right) and wrapped otherwise; the sleep duration box at full width |
 | Flutter chips (2026-12-27) | `test/mirror_chip_test.dart`, 2 tests | **2 pass**: tapping the gap after a chip's text selects that chip (failed before the fix, §8.2 #29), and tapping the next chip still selects the next one |
@@ -982,18 +992,17 @@ All verified by the integration tests in §7.
 
 ### 8.4 Security and ops smells
 
-- `DEV_MODE=true` in a local `backend/.env` reaches Docker Compose through `env_file`. If that config is ever deployed, **anyone can log in as any phone or email with `123456`.** Keep it false outside local development.
+- `DEV_MODE=true` in a local `backend/.env` reaches Docker Compose through `env_file`, and **anyone can then log in as any phone or email with `123456`.** Since 2026-12-27 the backend refuses to start with `APP_ENV=production` and `DEV_MODE` on, but nothing stops a deployment that sets `APP_ENV=development`.
 - OTPs:
-  - **Sending** is rate-limited (§6), but **verifying** is not: there's no attempt counter, so a 6-digit code is brute-forceable within its 5 minutes. Add a per-destination attempt limit on `/auth/*/verify`.
-  - The OTP store and the rate-limit counters are in memory: not shared across instances and lost on restart.
-  - Codes use `random` instead of `secrets`.
-- JWT: 90-day expiry, no refresh or revocation, stored in plain SharedPreferences.
-- `CORS allow_origins=["*"]`.
+  - Sending is rate-limited and, since 2026-12-27, each code allows 5 wrong tries and codes come from `secrets` (§6).
+  - The OTP store, attempt counts and rate-limit counters are in memory: not shared across instances and lost on restart.
+- JWT: 90-day expiry, no refresh or revocation, stored in plain SharedPreferences. Since 2026-12-27 a deleted account's token is refused (401).
+- CORS: since 2026-12-27 only the origins in `CORS_ORIGINS` (none by default); `*` is refused in production.
 - Body photos (sensitive biometric data) sit unencrypted on local disk, with no delete endpoint and no retention policy. `uploads/` is gitignored; keep real images out of the repo.
 
 ### 8.5 Code smells and inconsistencies
 
-- Only `/sessions` and `/users` use `Depends(current_user)`; the other routers still copy a `_uid()` helper. `/auth/me` and `/users/me` overlap.
+- `/auth/me` and `/users/me` overlap.
 - `API_BASE_URL` plus header-building is duplicated in 9 Flutter files. There's no shared HTTP client, retry handling, 401 auto-logout, or common error type (`AuthException`, `PhotoException`, bare `Exception`).
 - Business logic is split across client and server: avatar norms on the client, prediction and coach on the server, and predict-to-avatar mapping on the client again in `predict_screen._avatarParamsFromMetrics`.
 - `log_models.dart:87` comment says workouts are "stored as activity_data JSON in the existing sessions table (no new table)". That's false; they go to `workout_logs`.
@@ -1013,7 +1022,7 @@ All verified by the integration tests in §7.
 1. Decide the 3D path (flutter_unity_widget vs. a lighter in-Flutter renderer) before investing more in `UnityBridge`.
 2. Avatar owner: apply `latestBodyAnalysisProvider` to the avatar, decide on the `shoulder_norm` key versus `toAvatarOverrides()`, and decide what `limb_proportion_norm` should drive. Optionally convert HEIC uploads server-side.
 3. Avatar owner: decide where the supplement strip sits on Home (§6 "Supplement plan").
-4. Add an attempt limit on OTP verify, and move the OTP store and send limits to a shared store before running more than one backend instance.
+4. Move the OTP store, attempt counts and send limits to a shared store before running more than one backend instance.
 5. Add a CI workflow that runs unit tests plus the integration suite against a Postgres service container.
-6. Move the remaining routers to `Depends(current_user)`; centralise `API_BASE_URL` and the HTTP client in Flutter.
+6. Centralise `API_BASE_URL` and the HTTP client in Flutter.
 7. Finish the i18n batches (§6 "i18n"), including coach suggestions as `code` + `params`.

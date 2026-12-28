@@ -134,8 +134,11 @@ flutter run --dart-define=API_BASE_URL=http://你的IP:8000
 
 ## 环境变量说明
 
+完整列表见 `backend/.env.example`。
+
 | 变量 | 说明 | 必须 |
 |------|------|------|
+| `APP_ENV` | `development` 或 `production`，无默认值，未设置时后端拒绝启动 | ✓ |
 | `DATABASE_URL` | Postgres 连接串 | ✓ |
 | `JWT_SECRET` | JWT 签名密钥（64字节随机串） | ✓ |
 | `ALIYUN_ACCESS_KEY_ID` | 阿里云 AccessKey | 中国手机号 |
