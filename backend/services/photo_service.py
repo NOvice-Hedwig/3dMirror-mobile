@@ -1,35 +1,31 @@
 """
-Photo persistence: save uploaded files to disk and manage DB records.
+Photo records: body_photos and body_analyses SQL. The photo bytes are in the storage backend
+(services/storage/); a body_photos row keeps the key.
 """
 
-import os
 import uuid
-from pathlib import Path
 
 import clock
 
-UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "uploads"))
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+from services import storage
 
 
-def save_file(file_bytes: bytes, original_filename: str) -> str:
-    """Write bytes to uploads/ and return the relative file path."""
-    ext = Path(original_filename).suffix or ".jpg"
-    filename = f"{uuid.uuid4()}{ext}"
-    path = UPLOAD_DIR / filename
-    path.write_bytes(file_bytes)
-    return str(path)
-
-
-async def create_photo_record(
-    pool, *, user_id: str, angle: str, file_path: str
-) -> str:
+async def save_photo(pool, *, user_id: str, angle: str, data: bytes) -> str:
+    """Store the photo under photos/{user_id}/{photo_id}.jpg, then its row; returns the id.
+    If the row can't be written, the stored photo is removed again."""
     photo_id = str(uuid.uuid4())
-    await pool.execute(
-        """INSERT INTO body_photos (id, user_id, angle, file_path)
-           VALUES ($1, $2, $3, $4)""",
-        photo_id, user_id, angle, file_path,
-    )
+    key = storage.photo_key(user_id, photo_id)
+    store = storage.get_storage()
+    await store.put(key, data)
+    try:
+        await pool.execute(
+            """INSERT INTO body_photos (id, user_id, angle, storage_key)
+               VALUES ($1, $2, $3, $4)""",
+            photo_id, user_id, angle, key,
+        )
+    except BaseException:
+        await store.delete(key)
+        raise
     return photo_id
 
 

@@ -2,7 +2,7 @@
 Photo analysis routes against real Postgres: results are stored in body_analyses and returned.
 
 Runs the app in-process (FastAPI TestClient) with a fake Anthropic client (no network, no cost)
-and uploads redirected to a temporary directory. Each test that analyzes chooses
+and photos stored locally in a temporary directory (STORAGE_BACKEND=local). Each test that analyzes chooses
 PHOTO_ANALYSIS_PROVIDER itself, whatever backend/.env says. Skipped unless INTEGRATION_DATABASE_URL points
 at the disposable 3dmirror_test database:
   INTEGRATION_DATABASE_URL=postgresql://mirror:mirror@localhost:5432/3dmirror_test \
@@ -81,13 +81,19 @@ def client(tmp_path_factory):
         "run `python -m migrate up` against 3dmirror_test first (body_analyses is missing)"
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("DATABASE_URL", DB_URL)
+        mp.setenv("STORAGE_BACKEND", "local")
+        mp.setenv("UPLOAD_DIR", str(tmp_path_factory.mktemp("uploads")))
+        import config
         import main
         import auth.service
-        from services import photo_service
+        from services import storage
+        config.settings.cache_clear()
+        storage.get_storage.cache_clear()
         mp.setattr(auth.service, "DEV_MODE", True)
-        mp.setattr(photo_service, "UPLOAD_DIR", tmp_path_factory.mktemp("uploads"))
         with TestClient(main.app) as c:
             yield c
+        config.settings.cache_clear()
+        storage.get_storage.cache_clear()
 
 
 @pytest.fixture(autouse=True)
@@ -195,6 +201,25 @@ def test_no_api_key_is_stored_as_unavailable(client, user, monkeypatch, provider
     assert "ANTHROPIC_API_KEY" in body["detail"]
 
 
+def stored(key: str) -> bytes:
+    from services import storage
+    return asyncio.run(storage.get_storage().get(key))
+
+
+def test_upload_stores_each_photo_under_its_users_key(client, user):
+    headers, uid = user
+    ids = upload(client, headers, front=(JPEG, "image/jpeg"), back=(HEIC, "image/heic"))
+    rows = db("SELECT id, angle, storage_key FROM body_photos WHERE user_id=$1 ORDER BY angle",
+              uuid.UUID(uid))
+    assert sorted(str(r["id"]) for r in rows) == sorted(ids)
+    for r in rows:
+        assert r["storage_key"] == f"photos/{uid}/{r['id']}.jpg"
+    assert [stored(r["storage_key"]) for r in rows] == [HEIC, JPEG]       # back, front
+    root = Path(os.environ["UPLOAD_DIR"])
+    assert {p.relative_to(root).as_posix() for p in (root / "photos" / uid).iterdir()} == \
+        {r["storage_key"] for r in rows}
+
+
 def test_disabled_keeps_the_photos_sends_nothing_and_stores_a_disabled_row(
         client, user, fake_claude, provider):
     provider("disabled")              # a key and a fake client are set; neither may be used
@@ -211,8 +236,8 @@ def test_disabled_keeps_the_photos_sends_nothing_and_stores_a_disabled_row(
     assert sorted(body["photo_ids"]) == sorted(ids)
     assert fake_claude.calls == []
 
-    photos = db("SELECT file_path FROM body_photos WHERE id = ANY($1::uuid[])", ids)
-    assert len(photos) == 2 and all(Path(p["file_path"]).is_file() for p in photos)
+    photos = db("SELECT storage_key FROM body_photos WHERE id = ANY($1::uuid[])", ids)
+    assert len(photos) == 2 and all(stored(p["storage_key"]) == JPEG for p in photos)
     row = db("SELECT user_id, status, model, shoulder_width_norm FROM body_analyses WHERE id=$1",
              uuid.UUID(body["id"]))[0]
     assert (str(row["user_id"]), row["status"], row["model"], row["shoulder_width_norm"]) == \

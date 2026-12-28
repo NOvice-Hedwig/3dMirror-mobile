@@ -8,6 +8,8 @@ photo_service.create_analysis_record stores in body_analyses.
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from services.storage import PhotoStorage
+
 VALUE_KEYS = ("shoulder_width_norm", "waist_norm", "hip_norm", "limb_proportion_norm")
 
 
@@ -20,6 +22,6 @@ class AnalysisOutcome:
 
 
 class PhotoAnalyzer(Protocol):
-    async def analyze(self, file_paths: list[str]) -> AnalysisOutcome:
-        """Estimate body proportions from the user's stored photos."""
+    async def analyze(self, keys: list[str], storage: PhotoStorage) -> AnalysisOutcome:
+        """Estimate body proportions from the photos stored under keys."""
         ...

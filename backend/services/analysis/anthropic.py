@@ -12,9 +12,10 @@ import json
 import logging
 import os
 import re
-from pathlib import Path
 
 import anthropic
+
+from services.storage import PhotoNotFoundError, PhotoStorage
 
 from .base import VALUE_KEYS, AnalysisOutcome
 
@@ -63,13 +64,13 @@ def _describe_unsupported(data: bytes) -> str:
     return "unknown format"
 
 
-def _image_blocks(file_paths: list[str]) -> tuple[list[dict], list[str]]:
+async def _image_blocks(keys: list[str], storage: PhotoStorage) -> tuple[list[dict], list[str]]:
     """(image content blocks, human-readable notes about skipped files)."""
     blocks, skipped = [], []
-    for path in file_paths:
+    for key in keys:
         try:
-            data = Path(path).read_bytes()
-        except OSError:
+            data = await storage.get(key)
+        except (PhotoNotFoundError, OSError):
             skipped.append("unreadable file")
             continue
         media_type = sniff_media_type(data)
@@ -105,12 +106,12 @@ def parse_values(text: str) -> dict[str, float | None]:
 
 # ── Main entry point ──────────────────────────────────────────────────────────
 
-async def analyze_body_photos(file_paths: list[str]) -> AnalysisOutcome:
+async def analyze_body_photos(keys: list[str], storage: PhotoStorage) -> AnalysisOutcome:
     api_key = os.getenv("ANTHROPIC_API_KEY")
     if not api_key:
         return AnalysisOutcome(status="unavailable", detail="ANTHROPIC_API_KEY is not configured")
 
-    blocks, skipped = _image_blocks(file_paths)
+    blocks, skipped = await _image_blocks(keys, storage)
     skipped_note = f"skipped {len(skipped)} photo(s): {', '.join(skipped)}" if skipped else None
     if not blocks:
         return AnalysisOutcome(
@@ -150,5 +151,5 @@ async def analyze_body_photos(file_paths: list[str]) -> AnalysisOutcome:
 
 
 class AnthropicAnalyzer:
-    async def analyze(self, file_paths: list[str]) -> AnalysisOutcome:
-        return await analyze_body_photos(file_paths)
+    async def analyze(self, keys: list[str], storage: PhotoStorage) -> AnalysisOutcome:
+        return await analyze_body_photos(keys, storage)

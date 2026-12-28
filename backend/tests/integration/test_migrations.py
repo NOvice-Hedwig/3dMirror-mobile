@@ -154,6 +154,23 @@ def test_0002_adds_the_disabled_status_and_still_refuses_others(fresh_db):
         run(insert("disabled", 0.5))
 
 
+def test_0003_renames_file_path_to_storage_key_keeping_the_values(fresh_db):
+    migrations = migrate.load_migrations()
+    before = [m for m in migrations if m.version < 3]
+    run(_up(fresh_db, before))
+    uid = run(_fetch(fresh_db, "INSERT INTO users (phone) VALUES ('+8613800000000') RETURNING id"))[0]["id"]
+    run(_execute(fresh_db, f"INSERT INTO body_photos (user_id, angle, file_path)"
+                           f" VALUES ('{uid}', 'front', 'uploads/old.jpg')"))
+
+    assert [m.name for m in run(_up(fresh_db, migrations))] == ["0003_body_photos_storage_key.sql"]
+    columns = {r["column_name"] for r in run(_fetch(
+        fresh_db, "SELECT column_name FROM information_schema.columns"
+                  " WHERE table_name = 'body_photos'"))}
+    assert "storage_key" in columns and "file_path" not in columns
+    assert [r["storage_key"] for r in run(_fetch(fresh_db, "SELECT storage_key FROM body_photos"))] \
+        == ["uploads/old.jpg"]
+
+
 def test_up_applies_only_the_new_files_in_order(fresh_db, tmp_path):
     first = files(tmp_path, {"0001_a.sql": "CREATE TABLE a (id INT);"})
     run(_up(fresh_db, first))

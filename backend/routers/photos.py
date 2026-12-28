@@ -16,7 +16,7 @@ import config
 from database import Database
 from auth.router import current_user
 from schemas import BodyAnalysisOut
-from services import analysis, photo_service
+from services import analysis, photo_service, storage
 
 router = APIRouter()
 
@@ -52,10 +52,7 @@ async def upload_photos(
         if len(file_bytes) > _MAX_SIZE_BYTES:
             raise HTTPException(413, f"{angle} photo exceeds 10 MB limit")
 
-        file_path = photo_service.save_file(file_bytes, upload.filename or f"{angle}.jpg")
-        pid = await photo_service.create_photo_record(
-            pool, user_id=uid, angle=angle, file_path=file_path
-        )
+        pid = await photo_service.save_photo(pool, user_id=uid, angle=angle, data=file_bytes)
         photo_ids.append(pid)
 
     return {"photo_ids": photo_ids}
@@ -80,7 +77,7 @@ async def analyze_photos(
         raise HTTPException(422, "照片编号格式不正确")
 
     rows = await pool.fetch(
-        "SELECT id, file_path FROM body_photos WHERE id = ANY($1::uuid[]) AND user_id=$2"
+        "SELECT id, storage_key FROM body_photos WHERE id = ANY($1::uuid[]) AND user_id=$2"
         " ORDER BY created_at",
         ids, uid,
     )
@@ -88,7 +85,7 @@ async def analyze_photos(
         raise HTTPException(404, "未找到对应的照片")
 
     analyzer = analysis.get_analyzer(config.settings().photo_analysis_provider)
-    outcome = await analyzer.analyze([r["file_path"] for r in rows])
+    outcome = await analyzer.analyze([r["storage_key"] for r in rows], storage.get_storage())
     return await photo_service.create_analysis_record(
         pool, user_id=uid, photo_ids=[str(r["id"]) for r in rows], outcome=outcome)
 

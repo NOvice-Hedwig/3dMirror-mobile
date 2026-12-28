@@ -54,7 +54,7 @@ class PhotoOut(BaseModel):
     user_id:      str
     session_id:   Optional[str]  = None
     angle:        str
-    file_path:    str
+    storage_key:  str
     llm_analysis: Optional[dict] = None
     created_at:   datetime
 
