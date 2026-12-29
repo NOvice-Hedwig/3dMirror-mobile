@@ -16,6 +16,7 @@ import '../../providers/photo_analysis_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/api/photo_api.dart';
 import '../../services/api/profile_api.dart';
+import '../../services/picked_photos.dart';
 
 class PhotoCaptureScreen extends ConsumerStatefulWidget {
   const PhotoCaptureScreen({super.key});
@@ -28,10 +29,30 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   final _picker = ImagePicker();
   final _photos = <PhotoAngle, File>{};
 
+  /// Every file the camera returned on this screen, retaken ones included: image_picker's
+  /// local copies. The uploaded ones are deleted right after the upload; when the screen
+  /// closes, the rest and any other camera file in the cache folder.
+  final _picked = <File>[];
+  late final PickedPhotos _pickedPhotos = ref.read(pickedPhotosProvider);
+
   bool _uploading = false;
   bool _uploadFailed = false;
 
   static const _angles = [PhotoAngle.front, PhotoAngle.side, PhotoAngle.back];
+
+  @override
+  void initState() {
+    super.initState();
+    _pickedPhotos;   // read the provider now: ref can't be used in dispose
+  }
+
+  @override
+  void dispose() {
+    // Leaving the step (Later, Back, finishing, or after a failed upload): the photos
+    // were uploaded or abandoned, so no local copy is kept.
+    _pickedPhotos.deleteAll(_picked).ignore();
+    super.dispose();
+  }
 
   // ── Build ──────────────────────────────────────────────────────────────────
 
@@ -220,8 +241,14 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       preferredCameraDevice: CameraDevice.rear,
     );
     if (xFile == null) return;
+    final file = File(xFile.path);
+    if (!mounted) {   // closed meanwhile: dispose has already cleaned up
+      _pickedPhotos.delete([file]).ignore();
+      return;
+    }
+    _picked.add(file);
     setState(() {
-      _photos[angle] = File(xFile.path);
+      _photos[angle] = file;
       _uploadFailed = false;
     });
   }
@@ -253,6 +280,8 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
 
   Future<void> _submit() async {
     setState(() { _uploading = true; _uploadFailed = false; });
+    // The cards stay tappable during the upload; a photo taken meanwhile isn't in it.
+    final sent = List.of(_picked);
     try {
       final photoIds = await PhotoApi.instance.uploadPhotos(_photos);
 
@@ -261,6 +290,11 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       if (photoIds.isNotEmpty) {
         ref.read(latestBodyAnalysisProvider.notifier).analyze(photoIds).ignore();
       }
+      // Uploaded: their local copies go now, not only when the screen closes.
+      await _pickedPhotos.delete(sent);
+      _picked.removeWhere(sent.contains);
+      if (!mounted) return;
+      setState(() => _photos.removeWhere((_, file) => sent.contains(file)));
     } catch (e) {
       setState(() {
         _uploadFailed = true;
