@@ -20,7 +20,8 @@ def dev(**extra):
 
 
 def prod(**extra):
-    return {"APP_ENV": "production", "JWT_SECRET": STRONG, **extra}
+    return {"APP_ENV": "production", "JWT_SECRET": STRONG, "STORAGE_BACKEND": "oss",
+            "OSS_REGION": "cn-hangzhou", "OSS_BUCKET": "mirror-photos", **extra}
 
 
 def test_development_settings():
@@ -93,7 +94,7 @@ def test_every_problem_is_reported_at_once():
         load_settings({"APP_ENV": "production", "DEV_MODE": "1", "JWT_SECRET": "x",
                        "CORS_ORIGINS": "*"})
     msg = str(e.value)
-    for part in ("DEV_MODE", "JWT_SECRET", "CORS_ORIGINS"):
+    for part in ("DEV_MODE", "JWT_SECRET", "CORS_ORIGINS", "STORAGE_BACKEND must be oss"):
         assert part in msg
 
 
@@ -149,6 +150,23 @@ def test_oss_storage_needs_a_region_and_a_bucket():
     assert load_settings(dev(OSS_REGION="")).storage_backend == "local"
 
 
+@pytest.mark.parametrize("value", [None, "", "  ", "local", " local "])
+def test_production_refuses_local_storage(value):
+    env = prod()
+    del env["STORAGE_BACKEND"]
+    if value is not None:
+        env["STORAGE_BACKEND"] = value
+    with pytest.raises(ConfigError, match="STORAGE_BACKEND must be oss in production"):
+        load_settings(env)
+
+
+def test_an_unknown_storage_backend_in_production_gets_one_message():
+    with pytest.raises(ConfigError) as e:
+        load_settings(prod(STORAGE_BACKEND="s3"))
+    assert "STORAGE_BACKEND must be one of local, oss" in str(e.value)
+    assert "must be oss in production" not in str(e.value)
+
+
 @pytest.mark.parametrize("value", ["OSS", "s3", "disk", "none"])
 def test_an_unknown_storage_backend_is_refused(value):
     with pytest.raises(ConfigError, match="STORAGE_BACKEND must be one of local, oss"):
@@ -162,6 +180,9 @@ def test_settings_read_the_process_environment(monkeypatch):
         monkeypatch.setenv("JWT_SECRET", STRONG)
         monkeypatch.setenv("DEV_MODE", "false")
         monkeypatch.delenv("CORS_ORIGINS", raising=False)
+        monkeypatch.setenv("STORAGE_BACKEND", "oss")
+        monkeypatch.setenv("OSS_REGION", "cn-hangzhou")
+        monkeypatch.setenv("OSS_BUCKET", "mirror-photos")
         assert config.settings().production
     finally:
         config.settings.cache_clear()

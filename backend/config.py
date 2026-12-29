@@ -17,7 +17,8 @@ with a missing or unsafe setting refuses to start instead of running with a fall
                 where body photos are stored: local (files under UPLOAD_DIR, default
                 "uploads"; the default) | oss (Aliyun OSS: OSS_REGION and OSS_BUCKET
                 required, OSS_ENDPOINT and OSS_RAM_ROLE_NAME optional). Any other value is
-                refused.
+                refused, and production refuses local (photos on the server's disk have no
+                encryption at rest and no backup).
 """
 
 import os
@@ -106,6 +107,9 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
         problems += [f"{name} is required with STORAGE_BACKEND=oss"
                      for name, value in (("OSS_REGION", oss_region), ("OSS_BUCKET", oss_bucket))
                      if value is None]
+    if production and storage_backend == "local":
+        problems.append("STORAGE_BACKEND must be oss in production (got 'local'; "
+                        "unset means local)")
 
     if problems:
         raise ConfigError("backend configuration: " + "; ".join(problems))
