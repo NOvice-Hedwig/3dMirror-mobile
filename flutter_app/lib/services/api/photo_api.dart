@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'session_store.dart';
@@ -18,17 +20,46 @@ class PhotoException implements Exception {
       status == null ? 'PhotoException: $message' : 'PhotoException($status): $message';
 }
 
+/// The upload sent nothing and got no answer for [PhotoApi.uploadIdleTimeout]; the request
+/// was cancelled.
+class PhotoUploadTimeout extends PhotoException {
+  const PhotoUploadTimeout() : super('upload timed out');
+}
+
 class PhotoApi {
   PhotoApi._();
   static final PhotoApi instance = PhotoApi._();
+
+  static const defaultUploadIdleTimeout = Duration(seconds: 30);
+
+  /// How long an upload may go without sending any bytes and without an answer before it
+  /// fails with [PhotoUploadTimeout]. Counted from the last bytes sent, not from the start:
+  /// photos can be up to 10 MB each (the backend's limit), so a slow upload that keeps
+  /// sending isn't cut off, while one that can't connect or gets no answer fails.
+  @visibleForTesting
+  static Duration uploadIdleTimeout = defaultUploadIdleTimeout;
 
   static const _base = kApiBaseUrl;
 
   // ── Upload ─────────────────────────────────────────────────────────────────
 
+  /// Throws [PhotoUploadTimeout] when stalled (see [uploadIdleTimeout]), [PhotoException]
+  /// on an error status.
   Future<List<String>> uploadPhotos(Map<PhotoAngle, File> photos) async {
     final token = await _token();
-    final request = http.MultipartRequest('POST', Uri.parse('$_base/photos/upload'))
+    final abort = Completer<void>();
+    final timedOut = Completer<Never>();
+    Timer? idle;
+    void stillMoving() {
+      idle?.cancel();
+      idle = Timer(uploadIdleTimeout, () {
+        if (!abort.isCompleted) abort.complete();
+        if (!timedOut.isCompleted) timedOut.completeError(const PhotoUploadTimeout());
+      });
+    }
+
+    final request = _UploadRequest(Uri.parse('$_base/photos/upload'),
+        abortTrigger: abort.future, onBytesSent: stillMoving)
       ..headers['Authorization'] = 'Bearer $token';
 
     for (final entry in photos.entries) {
@@ -41,11 +72,24 @@ class PhotoApi {
       ));
     }
 
-    final streamed = await ApiHttp.instance.send(request);
-    final body     = await streamed.stream.bytesToString();
+    Future<String> sendAndRead() async {
+      final streamed = await ApiHttp.instance.send(request);
+      final body     = await streamed.stream.bytesToString();
+      if (streamed.statusCode != 200 && streamed.statusCode != 201) {
+        throw PhotoException('upload failed', streamed.statusCode);
+      }
+      return body;
+    }
 
-    if (streamed.statusCode != 200 && streamed.statusCode != 201) {
-      throw PhotoException('upload failed', streamed.statusCode);
+    final String body;
+    stillMoving();
+    try {
+      // The client may not stop on abort (it isn't required to), so the timeout wins the race.
+      body = await Future.any([sendAndRead(), timedOut.future]);
+    } on http.RequestAbortedException {
+      throw const PhotoUploadTimeout();
+    } finally {
+      idle?.cancel();
     }
 
     final decoded = json.decode(body) as Map<String, dynamic>;
@@ -109,4 +153,21 @@ class PhotoApi {
     if (t == null) throw const PhotoException('not signed in');
     return t;
   }
+}
+
+/// A multipart upload that can be cancelled and calls [onBytesSent] for each part of the
+/// body the client reads, i.e. as it is sent.
+class _UploadRequest extends http.MultipartRequest with http.Abortable {
+  _UploadRequest(Uri url, {required this.abortTrigger, required this.onBytesSent})
+      : super('POST', url);
+
+  @override
+  final Future<void>? abortTrigger;
+  final void Function() onBytesSent;
+
+  @override
+  http.ByteStream finalize() => http.ByteStream(super.finalize().map((chunk) {
+        onBytesSent();
+        return chunk;
+      }));
 }
