@@ -343,6 +343,7 @@
   "photoUploadAndFinish": "上传并完成",
   "photoSkipRestAndFinish": "跳过剩余并完成",
   "photoUploadFailed": "上传失败，请检查网络连接后重试。",
+  "photoUploadTimedOut": "上传超时，请检查网络连接后重试。",
   "photoAngleFront": "前视图",
   "photoAngleSide": "侧视图",
   "photoAngleBack": "后视图",

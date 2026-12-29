@@ -870,6 +870,9 @@ class SZh extends S {
   String get photoUploadFailed => '上传失败，请检查网络连接后重试。';
 
   @override
+  String get photoUploadTimedOut => '上传超时，请检查网络连接后重试。';
+
+  @override
   String get photoAngleFront => '前视图';
 
   @override

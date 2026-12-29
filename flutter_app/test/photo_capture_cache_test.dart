@@ -47,7 +47,7 @@ http.Response jsonResponse(Object body, [int status = 200]) =>
     http.Response.bytes(utf8.encode(json.encode(body)), status,
         headers: {'content-type': 'application/json'});
 
-Future<GoRouter> pumpPhotoStep(WidgetTester tester) async {
+Future<GoRouter> pumpPhotoStep(WidgetTester tester, {String lang = 'en'}) async {
   tester.view.physicalSize = const Size(1200, 2600);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -70,7 +70,7 @@ Future<GoRouter> pumpPhotoStep(WidgetTester tester) async {
     child: MaterialApp.router(
       routerConfig: router,
       theme: MirrorTheme.light,
-      locale: const Locale('en'),
+      locale: Locale(lang),
       supportedLocales: const [Locale('zh'), Locale('en')],
       localizationsDelegates: const [
         S.delegate,
@@ -94,12 +94,14 @@ Future<void> takePhotos(WidgetTester tester, List<String> angles) async {
 }
 
 /// Lets real file and network work finish (it doesn't run on the test's fake clock),
-/// pumping frames in between, until [done] or about two seconds have passed. Then settles
-/// the animations, unless one runs until later ([andSettle] false, e.g. the upload spinner).
-Future<void> settle(WidgetTester tester, bool Function() done, {bool andSettle = true}) async {
+/// pumping frames [step] apart on the test clock, until [done] or 200 rounds have passed.
+/// Then settles the animations, unless one runs until later ([andSettle] false, e.g. the
+/// upload spinner).
+Future<void> settle(WidgetTester tester, bool Function() done,
+    {bool andSettle = true, Duration step = const Duration(milliseconds: 50)}) async {
   for (var i = 0; i < 200 && !done(); i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(step);
   }
   if (andSettle) await tester.pumpAndSettle();
 }
@@ -193,6 +195,56 @@ void main() {
     await settle(tester, () => find.text('Please complete your profile first').evaluate().isNotEmpty);
     expect(cacheFiles(), [endsWith('scaled_00000002-2fa1-11d2-883f-0016d3cca42721.jpg')]);
     expect(find.text('1 / 3 done'), findsOneWidget);
+  });
+
+  testWidgets('an upload that gets no answer times out with a retry; the photos stay until '
+      'it succeeds', (tester) async {
+    uploadGate = Completer<void>();   // the server never answers
+    await pumpPhotoStep(tester);
+    await takePhotos(tester, ['Front', 'Side', 'Back']);
+
+    await tester.tap(find.text('Upload and finish'));
+    await settle(tester, () => find.text('Retry').evaluate().isNotEmpty,
+        step: const Duration(seconds: 1));   // the test clock runs a second per round
+    expect(find.text('The upload took too long. Check your connection and try again.'),
+        findsOneWidget);
+    expect(cacheFiles(), hasLength(3));   // kept for the retry
+    expect(find.text('Upload and finish'), findsOneWidget);   // no longer uploading
+
+    uploadGate = null;   // the server answers again
+    await tester.tap(find.text('Retry'));
+    await settle(tester, () => find.text('home').evaluate().isNotEmpty && cacheFiles().isEmpty);
+    expect(uploads, hasLength(2));
+    expect(find.text('home'), findsOneWidget);
+    expect(cacheFiles(), isEmpty);
+  });
+
+  testWidgets('in Chinese the timeout reads 上传超时 with 重试', (tester) async {
+    uploadGate = Completer<void>();
+    await pumpPhotoStep(tester, lang: 'zh');
+    await takePhotos(tester, ['前视图']);
+
+    await tester.tap(find.text('跳过剩余并完成'));
+    await settle(tester, () => find.text('重试').evaluate().isNotEmpty,
+        step: const Duration(seconds: 1));
+    expect(find.text('上传超时，请检查网络连接后重试。'), findsOneWidget);
+    expect(find.text('重试'), findsOneWidget);
+  });
+
+  testWidgets('after a timeout, leaving deletes the photos', (tester) async {
+    uploadGate = Completer<void>();
+    final router = await pumpPhotoStep(tester);
+    await takePhotos(tester, ['Front']);
+
+    await tester.tap(find.text('Skip the rest and finish'));
+    await settle(tester, () => find.text('Retry').evaluate().isNotEmpty,
+        step: const Duration(seconds: 1));
+    expect(cacheFiles(), hasLength(1));
+
+    router.pop();
+    await settle(tester, () => cacheFiles().isEmpty);
+    expect(find.text('home'), findsOneWidget);
+    expect(cacheFiles(), isEmpty);
   });
 
   testWidgets('a failed upload keeps the photos for a retry; Back then deletes them',

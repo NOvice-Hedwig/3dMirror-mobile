@@ -1783,6 +1783,12 @@ abstract class S {
   /// **'上传失败，请检查网络连接后重试。'**
   String get photoUploadFailed;
 
+  /// No description provided for @photoUploadTimedOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传超时，请检查网络连接后重试。'**
+  String get photoUploadTimedOut;
+
   /// No description provided for @photoAngleFront.
   ///
   /// In zh, this message translates to:

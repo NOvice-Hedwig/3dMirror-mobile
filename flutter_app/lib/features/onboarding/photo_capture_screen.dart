@@ -36,7 +36,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   late final PickedPhotos _pickedPhotos = ref.read(pickedPhotosProvider);
 
   bool _uploading = false;
-  bool _uploadFailed = false;
+  _UploadError? _uploadError;
 
   static const _angles = [PhotoAngle.front, PhotoAngle.side, PhotoAngle.back];
 
@@ -132,12 +132,29 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    if (_uploadFailed)
+                    if (_uploadError != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(s.photoUploadFailed,
-                            style: MirrorText.body
-                                .copyWith(color: MirrorColors.gold)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                                _uploadError == _UploadError.timedOut
+                                    ? s.photoUploadTimedOut
+                                    : s.photoUploadFailed,
+                                style: MirrorText.body
+                                    .copyWith(color: MirrorColors.gold)),
+                            TextButton(
+                              onPressed: _uploading ? null : _submit,
+                              style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  alignment: Alignment.centerLeft),
+                              child: Text(s.retry,
+                                  style: MirrorText.body
+                                      .copyWith(color: MirrorColors.text1)),
+                            ),
+                          ],
+                        ),
                       ),
                   ],
                 ),
@@ -249,7 +266,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     _picked.add(file);
     setState(() {
       _photos[angle] = file;
-      _uploadFailed = false;
+      _uploadError = null;
     });
   }
 
@@ -279,7 +296,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
   }
 
   Future<void> _submit() async {
-    setState(() { _uploading = true; _uploadFailed = false; });
+    setState(() { _uploading = true; _uploadError = null; });
     // The cards stay tappable during the upload; a photo taken meanwhile isn't in it.
     final sent = List.of(_picked);
     try {
@@ -297,7 +314,7 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
       setState(() => _photos.removeWhere((_, file) => sent.contains(file)));
     } catch (e) {
       setState(() {
-        _uploadFailed = true;
+        _uploadError = e is PhotoUploadTimeout ? _UploadError.timedOut : _UploadError.failed;
         _uploading = false;
       });
       return;
@@ -305,6 +322,9 @@ class _PhotoCaptureScreenState extends ConsumerState<PhotoCaptureScreen> {
     await _finishOnboarding();
   }
 }
+
+/// Why the last upload failed: [timedOut] is PhotoUploadTimeout, [failed] anything else.
+enum _UploadError { failed, timedOut }
 
 // ─── _AngleCard ───────────────────────────────────────────────────────────────
 

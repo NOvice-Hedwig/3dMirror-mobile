@@ -333,6 +333,7 @@
   "photoUploadAndFinish": "Upload and finish",
   "photoSkipRestAndFinish": "Skip the rest and finish",
   "photoUploadFailed": "Upload failed. Check your connection and try again.",
+  "photoUploadTimedOut": "The upload took too long. Check your connection and try again.",
   "photoAngleFront": "Front",
   "photoAngleSide": "Side",
   "photoAngleBack": "Back",

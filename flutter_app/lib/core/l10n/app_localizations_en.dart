@@ -880,6 +880,10 @@ class SEn extends S {
       'Upload failed. Check your connection and try again.';
 
   @override
+  String get photoUploadTimedOut =>
+      'The upload took too long. Check your connection and try again.';
+
+  @override
   String get photoAngleFront => 'Front';
 
   @override
