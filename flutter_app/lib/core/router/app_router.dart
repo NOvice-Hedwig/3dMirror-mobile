@@ -62,8 +62,9 @@ String? routeRedirect({
     return inOnboarding ? null : MirrorRoute.onboarding;
   }
 
-  // 3. Done: never back to login or onboarding.
-  if (path == MirrorRoute.auth || inOnboarding) return MirrorRoute.home;
+  // 3. Done: never back to login or the profile steps. The photo step stays open: home's
+  // left swipe opens it to retake photos.
+  if (path == MirrorRoute.auth || path == MirrorRoute.onboarding) return MirrorRoute.home;
   return null;
 }
 

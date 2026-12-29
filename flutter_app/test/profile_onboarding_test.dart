@@ -108,7 +108,10 @@ void main() {
       expect(go(MirrorRoute.input, onboarded: 'u1'), isNull);
       expect(go(_auth, onboarded: 'u1'), _home);
       expect(go(_onboarding, onboarded: 'u1'), _home);
-      expect(go(_photo, onboarded: 'u1'), _home);
+    });
+
+    test('onboarded: the photo step stays open, so photos can be retaken from home', () {
+      expect(go(_photo, onboarded: 'u1'), isNull);
     });
   });
 
