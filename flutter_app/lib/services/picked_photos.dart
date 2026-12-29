@@ -22,12 +22,18 @@ class PickedPhotos {
   static final cameraFileName = RegExp(
       r'^(scaled_)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\d+\.jpg$');
 
-  /// Deletes [files] and every camera file in the cache folder. Never throws: a file that
-  /// is already gone or can't be deleted is skipped.
-  Future<void> deleteAll(Iterable<File> files) async {
+  /// Deletes [files] only. Never throws: a file that is already gone or can't be deleted
+  /// is skipped.
+  Future<void> delete(Iterable<File> files) async {
     for (final file in files.toList()) {
       await _delete(file);
     }
+  }
+
+  /// Deletes [files] and every camera file in the cache folder, so only when no photo
+  /// there is still needed. Never throws, like [delete].
+  Future<void> deleteAll(Iterable<File> files) async {
+    await delete(files);
     final Directory? folder;
     try {
       folder = await _cacheFolder();

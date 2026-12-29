@@ -63,6 +63,15 @@ void main() {
     });
   });
 
+  group('PickedPhotos.delete', () {
+    test('deletes only the files it is given, not other camera files', () async {
+      final given = put(_scaled);
+      put(_cancelled);
+      await PickedPhotos(() async => cache).delete([given, given]);   // the second is gone
+      expect(left(), [_cancelled]);
+    });
+  });
+
   test('the camera file pattern', () {
     for (final name in [_original, _scaled, _cancelled]) {
       expect(PickedPhotos.cameraFileName.hasMatch(name), isTrue, reason: name);
